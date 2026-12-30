@@ -1,0 +1,717 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  PanResponder,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { CellCoord, CellMark, HintAction, PuzzleData } from '../engine/types';
+import { AppTheme, COLOR_BLIND_SYMBOLS, FoxSkinId } from '../theme/themes';
+import { FoxIcon, TileXMark } from './Icons';
+
+export type InputMode = 'classic' | 'fox';
+
+type PuzzleBoardProps = {
+  puzzle: PuzzleData;
+  board: CellMark[][];
+  revealedMystery: boolean[][];
+  boardSizePx: number;
+  theme: AppTheme;
+  foxSkin: FoxSkinId;
+  colorBlindMode: boolean;
+  crosshairHighlight: boolean;
+  focusedRegion: number | null;
+  inputMode: InputMode;
+  showCoordinates: boolean;
+  activeHint: HintAction | null;
+  errorCell: CellCoord | null;
+  lastPlacedFox: CellCoord | null;
+  isSolved: boolean;
+  disabled: boolean;
+  onStartStroke: () => void;
+  onMarkX: (row: number, col: number, mode: 'add' | 'remove') => void;
+  onAttemptPlaceFox: (row: number, col: number) => void;
+};
+
+type BoardCellProps = {
+  cellSize: number;
+  tileRadius: number;
+  mark: CellMark;
+  bgColor: string;
+  foxSkin: FoxSkinId;
+  blinking: boolean;
+  patternSymbol: string | null;
+  isDimmed: boolean;
+  isFocused: boolean;
+  isCrosshair: boolean;
+  isMysteryHidden: boolean;
+  isError: boolean;
+  isJustPlaced: boolean;
+  isHintTarget: boolean;
+  isHintContext: boolean;
+  isSolved: boolean;
+  errorFlashColor: string;
+  mysteryBgColor: string;
+};
+
+const BoardCell: React.FC<BoardCellProps> = React.memo(
+  ({
+    cellSize,
+    tileRadius,
+    mark,
+    bgColor,
+    foxSkin,
+    blinking,
+    patternSymbol,
+    isDimmed,
+    isFocused,
+    isCrosshair,
+    isMysteryHidden,
+    isError,
+    isJustPlaced,
+    isHintTarget,
+    isHintContext,
+    isSolved,
+    errorFlashColor,
+    mysteryBgColor,
+  }) => {
+    const scaleAnim = useRef(new Animated.Value(mark === 'fox' ? 1 : 0.7)).current;
+    const shakeAnim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+      if (mark === 'fox') {
+        scaleAnim.setValue(0.32);
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          friction: 5,
+          tension: 190,
+          useNativeDriver: true,
+        }).start();
+      }
+    }, [mark, isJustPlaced, scaleAnim]);
+
+    useEffect(() => {
+      if (isError) {
+        shakeAnim.setValue(0);
+        Animated.sequence([
+          Animated.timing(shakeAnim, { toValue: -6, duration: 45, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: 6, duration: 45, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: -4, duration: 40, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: 4, duration: 40, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: 0, duration: 35, useNativeDriver: true }),
+        ]).start();
+      }
+    }, [isError, shakeAnim]);
+
+    const foxSize = Math.max(22, Math.floor(cellSize * 0.8));
+    const xSize = Math.max(14, Math.floor(cellSize * 0.52));
+
+    return (
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.cell,
+          {
+            width: cellSize,
+            height: cellSize,
+            borderRadius: tileRadius,
+            backgroundColor: isError
+              ? errorFlashColor
+              : isMysteryHidden
+                ? mysteryBgColor
+                : bgColor,
+            opacity: isDimmed ? 0.38 : 1,
+            transform: [{ translateX: shakeAnim }],
+          },
+        ]}
+      >
+        {/* Subtle Row/Column Crosshair Sheen (no auto-X!) */}
+        {isCrosshair && !isFocused && (
+          <View
+            style={[
+              styles.crosshairOverlay,
+              { borderRadius: tileRadius },
+            ]}
+          />
+        )}
+
+        {/* Subtle region focus border */}
+        {isFocused && (
+          <View
+            style={[
+              styles.focusRing,
+              { borderRadius: tileRadius },
+            ]}
+          />
+        )}
+
+        {/* Color-Blind Corner Pattern Symbol */}
+        {patternSymbol && !isMysteryHidden && (
+          <Text
+            style={[
+              styles.patternSymbol,
+              { fontSize: Math.max(8, Math.floor(cellSize * 0.2)) },
+            ]}
+          >
+            {patternSymbol}
+          </Text>
+        )}
+
+        {/* Hint Highlight Rings */}
+        {isHintContext && !isHintTarget && (
+          <View style={[styles.hintContextOverlay, { borderRadius: tileRadius }]} />
+        )}
+        {isHintTarget && (
+          <View style={[styles.hintTargetOverlay, { borderRadius: tileRadius }]} />
+        )}
+
+        {/* Mystery '?' glyph */}
+        {isMysteryHidden && mark === 'empty' && (
+          <Text
+            style={[
+              styles.mysteryText,
+              { fontSize: Math.max(15, Math.floor(cellSize * 0.46)) },
+            ]}
+          >
+            ?
+          </Text>
+        )}
+
+        {/* Pure-White Rounded-Cap X Marks */}
+        {(mark === 'x' || mark === 'auto_x') && (
+          <TileXMark size={xSize} manual={mark === 'x'} />
+        )}
+
+        {/* Living Blinking Fox Piece */}
+        {mark === 'fox' && (
+          <Animated.View
+            style={[
+              styles.foxWrap,
+              isSolved && styles.foxSolvedGlow,
+              { transform: [{ scale: scaleAnim }] },
+            ]}
+          >
+            <FoxIcon
+              size={foxSize}
+              skin={foxSkin}
+              golden={isSolved}
+              blinking={blinking && !isSolved}
+            />
+          </Animated.View>
+        )}
+      </Animated.View>
+    );
+  }
+);
+
+const COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+
+export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
+  puzzle,
+  board,
+  revealedMystery,
+  boardSizePx,
+  theme,
+  foxSkin,
+  colorBlindMode,
+  crosshairHighlight,
+  focusedRegion,
+  inputMode,
+  showCoordinates,
+  activeHint,
+  errorCell,
+  lastPlacedFox,
+  isSolved,
+  disabled,
+  onStartStroke,
+  onMarkX,
+  onAttemptPlaceFox,
+}) => {
+  const n = puzzle.size;
+  const tileGap = n <= 6 ? 5 : n <= 8 ? 4 : 3;
+  const tileRadius = n <= 6 ? 10 : n <= 8 ? 8 : 6;
+  const cardPadding = showCoordinates ? 8 : 11;
+  const coordGutter = showCoordinates ? 18 : 0;
+
+  const availableGrid = boardSizePx - cardPadding * 2 - coordGutter;
+  const cellSize = Math.floor((availableGrid - tileGap * (n - 1)) / n);
+  const gridPx = cellSize * n + tileGap * (n - 1);
+
+  const [activeCell, setActiveCell] = useState<CellCoord | null>(null);
+  useEffect(() => {
+    setActiveCell(null);
+  }, [puzzle.id, isSolved]);
+
+  // Subtle living idle blink cycle (one random row blinks for 160ms every ~2.9s)
+  const [blinkRow, setBlinkRow] = useState<number>(-1);
+  useEffect(() => {
+    if (isSolved) return;
+    let blinkTimeout: ReturnType<typeof setTimeout> | null = null;
+    const interval = setInterval(() => {
+      const r = Math.floor(Math.random() * n);
+      setBlinkRow(r);
+      blinkTimeout = setTimeout(() => setBlinkRow(-1), 170);
+    }, 2900);
+    return () => {
+      clearInterval(interval);
+      if (blinkTimeout) clearTimeout(blinkTimeout);
+    };
+  }, [n, isSolved]);
+
+  const gridRef = useRef<React.ComponentRef<typeof View>>(null);
+  const gridRectRef = useRef<{ x: number; y: number; size: number }>({
+    x: 0,
+    y: 0,
+    size: gridPx,
+  });
+
+  const latestRef = useRef({
+    board,
+    n,
+    cellSize,
+    tileGap,
+    inputMode,
+    disabled,
+    onStartStroke,
+    onMarkX,
+    onAttemptPlaceFox,
+  });
+  latestRef.current = {
+    board,
+    n,
+    cellSize,
+    tileGap,
+    inputMode,
+    disabled,
+    onStartStroke,
+    onMarkX,
+    onAttemptPlaceFox,
+  };
+
+  const dragModeRef = useRef<'add' | 'remove' | null>(null);
+  const startCellRef = useRef<CellCoord | null>(null);
+  const visitedCellsRef = useRef<Set<string>>(new Set());
+  const hasDraggedRef = useRef(false);
+  const lastTapRef = useRef<{
+    row: number;
+    col: number;
+    time: number;
+    eligibleForDoubleTap: boolean;
+  } | null>(null);
+
+  const updateGridRect = useCallback(() => {
+    const node = gridRef.current as unknown as {
+      getBoundingClientRect?: () => { left: number; top: number; width: number };
+      measureInWindow?: (
+        cb: (x: number, y: number, width: number, height: number) => void
+      ) => void;
+    } | null;
+    if (!node) return;
+    if (Platform.OS === 'web' && node.getBoundingClientRect) {
+      const rect = node.getBoundingClientRect();
+      gridRectRef.current = { x: rect.left, y: rect.top, size: rect.width };
+      return;
+    }
+    node.measureInWindow?.((x, y, width) => {
+      if (width > 0) gridRectRef.current = { x, y, size: width };
+    });
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(updateGridRect, 60);
+    return () => clearTimeout(timer);
+  }, [gridPx, n, showCoordinates, updateGridRect]);
+
+  const coordFromEvent = useCallback(
+    (evt: {
+      nativeEvent: {
+        pageX: number;
+        pageY: number;
+        locationX: number;
+        locationY: number;
+      };
+    }): CellCoord | null => {
+      const { n: gridN, cellSize: cSize, tileGap: gap } = latestRef.current;
+      let relX: number;
+      let relY: number;
+
+      if (Platform.OS === 'web' && gridRef.current) {
+        const domNode = gridRef.current as unknown as {
+          getBoundingClientRect?: () => { left: number; top: number };
+        };
+        if (domNode.getBoundingClientRect) {
+          const rect = domNode.getBoundingClientRect();
+          relX = evt.nativeEvent.pageX - rect.left;
+          relY = evt.nativeEvent.pageY - rect.top;
+        } else {
+          relX = evt.nativeEvent.locationX;
+          relY = evt.nativeEvent.locationY;
+        }
+      } else if (gridRectRef.current.size > 0) {
+        relX = evt.nativeEvent.pageX - gridRectRef.current.x;
+        relY = evt.nativeEvent.pageY - gridRectRef.current.y;
+      } else {
+        relX = evt.nativeEvent.locationX;
+        relY = evt.nativeEvent.locationY;
+      }
+
+      const step = cSize + gap;
+      const col = Math.floor(relX / step);
+      const row = Math.floor(relY / step);
+      if (row < 0 || row >= gridN || col < 0 || col >= gridN) return null;
+      return { row, col };
+    },
+    []
+  );
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => !latestRef.current.disabled,
+        onMoveShouldSetPanResponder: () => !latestRef.current.disabled,
+        onPanResponderGrant: (evt) => {
+          updateGridRect();
+          if (latestRef.current.disabled) return;
+          const cell = coordFromEvent(evt);
+          if (!cell) return;
+          setActiveCell(cell);
+          startCellRef.current = cell;
+          visitedCellsRef.current = new Set([`${cell.row},${cell.col}`]);
+          hasDraggedRef.current = false;
+          const currentMark = latestRef.current.board[cell.row][cell.col];
+          dragModeRef.current =
+            currentMark === 'empty'
+              ? 'add'
+              : currentMark === 'x'
+                ? 'remove'
+                : null;
+        },
+        onPanResponderMove: (evt) => {
+          if (latestRef.current.disabled) return;
+          if (latestRef.current.inputMode === 'fox') return;
+          const cell = coordFromEvent(evt);
+          if (!cell || !startCellRef.current) return;
+          setActiveCell(cell);
+          const key = `${cell.row},${cell.col}`;
+          if (!visitedCellsRef.current.has(key)) {
+            if (!hasDraggedRef.current) {
+              hasDraggedRef.current = true;
+              latestRef.current.onStartStroke();
+              const start = startCellRef.current;
+              if (dragModeRef.current) {
+                latestRef.current.onMarkX(start.row, start.col, dragModeRef.current);
+              }
+            }
+            visitedCellsRef.current.add(key);
+            if (dragModeRef.current) {
+              latestRef.current.onMarkX(cell.row, cell.col, dragModeRef.current);
+            }
+          }
+        },
+        onPanResponderRelease: () => {
+          if (latestRef.current.disabled) return;
+          const start = startCellRef.current;
+          if (!start) return;
+          if (hasDraggedRef.current) {
+            startCellRef.current = null;
+            dragModeRef.current = null;
+            return;
+          }
+          const { row, col } = start;
+          const currentMark = latestRef.current.board[row][col];
+          const now = Date.now();
+          const lastTap = lastTapRef.current;
+
+          if (latestRef.current.inputMode === 'fox') {
+            if (currentMark !== 'fox' && currentMark !== 'auto_x') {
+              latestRef.current.onAttemptPlaceFox(row, col);
+            }
+            lastTapRef.current = null;
+            startCellRef.current = null;
+            return;
+          }
+
+          const isDoubleTap =
+            lastTap !== null &&
+            lastTap.row === row &&
+            lastTap.col === col &&
+            lastTap.eligibleForDoubleTap &&
+            now - lastTap.time < 520;
+
+          if (isDoubleTap) {
+            lastTapRef.current = null;
+            latestRef.current.onAttemptPlaceFox(row, col);
+          } else if (currentMark === 'empty') {
+            latestRef.current.onStartStroke();
+            latestRef.current.onMarkX(row, col, 'add');
+            lastTapRef.current = { row, col, time: now, eligibleForDoubleTap: true };
+          } else if (currentMark === 'x') {
+            latestRef.current.onStartStroke();
+            latestRef.current.onMarkX(row, col, 'remove');
+            lastTapRef.current = { row, col, time: now, eligibleForDoubleTap: true };
+          } else {
+            lastTapRef.current = null;
+          }
+
+          startCellRef.current = null;
+          dragModeRef.current = null;
+        },
+        onPanResponderTerminate: () => {
+          startCellRef.current = null;
+          dragModeRef.current = null;
+          hasDraggedRef.current = false;
+        },
+      }),
+    [coordFromEvent, updateGridRect]
+  );
+
+  const hintTargetSet = useMemo(() => {
+    const s = new Set<string>();
+    if (activeHint) {
+      for (const pt of activeHint.targetCells) s.add(`${pt.row},${pt.col}`);
+    }
+    return s;
+  }, [activeHint]);
+
+  const hintContextSet = useMemo(() => {
+    const s = new Set<string>();
+    if (activeHint) {
+      for (const pt of activeHint.highlightCells) s.add(`${pt.row},${pt.col}`);
+    }
+    return s;
+  }, [activeHint]);
+
+  return (
+    <View
+      style={[
+        styles.boardCard,
+        {
+          padding: cardPadding,
+          backgroundColor: theme.surface,
+          borderColor: theme.boardCardBorder,
+        },
+      ]}
+    >
+      {showCoordinates && (
+        <View
+          style={[
+            styles.colCoordsRow,
+            { marginLeft: coordGutter, width: gridPx, gap: tileGap },
+          ]}
+        >
+          {Array.from({ length: n }, (_, c) => (
+            <Text
+              key={c}
+              style={[
+                styles.coordLabel,
+                { width: cellSize, color: theme.inkMuted },
+              ]}
+            >
+              {COL_LABELS[c]}
+            </Text>
+          ))}
+        </View>
+      )}
+
+      <View style={styles.boardRowWrap}>
+        {showCoordinates && (
+          <View
+            style={[
+              styles.rowCoordsCol,
+              { width: coordGutter, height: gridPx, gap: tileGap },
+            ]}
+          >
+            {Array.from({ length: n }, (_, r) => (
+              <View key={r} style={[styles.rowCoordCell, { height: cellSize }]}>
+                <Text style={[styles.coordLabel, { color: theme.inkMuted }]}>
+                  {r + 1}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        <View
+          ref={gridRef}
+          onLayout={updateGridRect}
+          style={[
+            styles.gridSurface,
+            { width: gridPx, height: gridPx, gap: tileGap },
+          ]}
+          {...panResponder.panHandlers}
+        >
+          {puzzle.regions.map((rowRegions, r) => (
+            <View
+              key={r}
+              pointerEvents="none"
+              style={[styles.row, { gap: tileGap }]}
+            >
+              {rowRegions.map((reg, c) => {
+                const isHidden =
+                  puzzle.mysteryMask[r][c] && !revealedMystery[r][c];
+                const key = `${r},${c}`;
+                const isError =
+                  errorCell !== null &&
+                  errorCell.row === r &&
+                  errorCell.col === c;
+                const isJustPlaced =
+                  lastPlacedFox !== null &&
+                  lastPlacedFox.row === r &&
+                  lastPlacedFox.col === c;
+                const isDimmed =
+                  focusedRegion !== null && (isHidden || reg !== focusedRegion);
+                const isFocused =
+                  focusedRegion !== null && !isHidden && reg === focusedRegion;
+                const isCrosshair =
+                  crosshairHighlight &&
+                  !isSolved &&
+                  activeCell !== null &&
+                  (activeCell.row === r || activeCell.col === c);
+
+                return (
+                  <BoardCell
+                    key={c}
+                    cellSize={cellSize}
+                    tileRadius={tileRadius}
+                    mark={board[r][c]}
+                    bgColor={theme.tiles[reg % theme.tiles.length]}
+                    foxSkin={foxSkin}
+                    blinking={blinkRow === r}
+                    patternSymbol={
+                      colorBlindMode
+                        ? COLOR_BLIND_SYMBOLS[reg % COLOR_BLIND_SYMBOLS.length]
+                        : null
+                    }
+                    isDimmed={isDimmed}
+                    isFocused={isFocused}
+                    isCrosshair={isCrosshair}
+                    isMysteryHidden={isHidden}
+                    isError={isError}
+                    isJustPlaced={isJustPlaced}
+                    isHintTarget={hintTargetSet.has(key)}
+                    isHintContext={hintContextSet.has(key)}
+                    isSolved={isSolved}
+                    errorFlashColor={theme.errorFlash}
+                    mysteryBgColor={theme.mysteryBg}
+                  />
+                );
+              })}
+            </View>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  boardCard: {
+    borderRadius: 22,
+    borderWidth: 1.5,
+    shadowColor: '#8B6248',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 5,
+  },
+  colCoordsRow: {
+    flexDirection: 'row',
+    marginBottom: 4,
+  },
+  boardRowWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  rowCoordsCol: {
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+  },
+  rowCoordCell: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  coordLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  gridSurface: {
+    flexDirection: 'column',
+    ...(Platform.OS === 'web'
+      ? { userSelect: 'none' as const, touchAction: 'none' as const }
+      : {}),
+  },
+  row: {
+    flexDirection: 'row',
+  },
+  cell: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  crosshairOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    zIndex: 0,
+  },
+  patternSymbol: {
+    position: 'absolute',
+    top: 3,
+    left: 4,
+    color: 'rgba(255,255,255,0.68)',
+    fontWeight: '800',
+  },
+  focusRing: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    zIndex: 3,
+  },
+  mysteryText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    opacity: 0.92,
+  },
+  foxWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  foxSolvedGlow: {
+    shadowColor: '#F6B427',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.85,
+    shadowRadius: 10,
+  },
+  hintTargetOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderWidth: 3.5,
+    borderColor: '#FFFFFF',
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    zIndex: 2,
+  },
+  hintContextOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderWidth: 2.5,
+    borderColor: 'rgba(92, 58, 40, 0.55)',
+    backgroundColor: 'rgba(92, 58, 40, 0.08)',
+    zIndex: 1,
+  },
+});

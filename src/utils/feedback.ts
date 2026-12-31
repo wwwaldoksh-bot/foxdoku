@@ -18,6 +18,14 @@ const NATIVE_SOURCES = {
   hint: require('../../assets/sounds/fox_chirp_hint.wav'),
   x: require('../../assets/sounds/tile_x.wav'),
   erase: require('../../assets/sounds/tile_erase.wav'),
+  praise_sharp: require('../../assets/sounds/praise_sharp.wav'),
+  praise_incredible: require('../../assets/sounds/praise_incredible.wav'),
+  praise_brilliant: require('../../assets/sounds/praise_brilliant.wav'),
+  praise_genius: require('../../assets/sounds/praise_genius.wav'),
+  praise_unstoppable: require('../../assets/sounds/praise_unstoppable.wav'),
+  praise_dominating: require('../../assets/sounds/praise_dominating.wav'),
+  praise_outstanding: require('../../assets/sounds/praise_outstanding.wav'),
+  praise_invincible: require('../../assets/sounds/praise_invincible.wav'),
 } as const;
 
 type NativeKey = keyof typeof NATIVE_SOURCES;
@@ -503,9 +511,28 @@ export function pickPraiseCallout(
   };
 }
 
+const PRAISE_ASSET_MAP: Record<string, NativeKey> = {
+  sharp: 'praise_sharp',
+  incredible: 'praise_incredible',
+  brilliant: 'praise_brilliant',
+  genius: 'praise_genius',
+  unstoppable: 'praise_unstoppable',
+  dominating: 'praise_dominating',
+  outstanding: 'praise_outstanding',
+  invincible: 'praise_invincible',
+};
+
 export function speakPraise(text: string, enabled: boolean): void {
   if (!enabled) return;
   const clean = text.replace(/!/g, '');
+  const key = clean.toLowerCase().replace(/[^a-z]/g, '');
+  const assetKey = PRAISE_ASSET_MAP[key];
+
+  // Primary path: play real bundled studio-normalized WAV announcer clip (works 100% offline on iOS/Android/Web!)
+  if (assetKey) {
+    playNativeAsset(assetKey);
+    return;
+  }
 
   if (Platform.OS === 'web') {
     try {
@@ -514,7 +541,6 @@ export function speakPraise(text: string, enabled: boolean): void {
       synth.cancel();
       const utter = new SpeechSynthesisUtterance(clean);
       utter.lang = 'en-US';
-      // Confident, warm, slightly deeper game-show announcer pitch
       utter.pitch = 0.94;
       utter.rate = 0.98;
       utter.volume = 0.96;

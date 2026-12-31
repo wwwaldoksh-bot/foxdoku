@@ -4,10 +4,19 @@ import type { AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import * as Speech from 'expo-speech';
 
-export type SoundKind = 'x' | 'erase' | 'fox' | 'error' | 'hint' | 'win' | 'tap';
+export type SoundKind =
+  | 'x'
+  | 'erase'
+  | 'fox'
+  | 'error'
+  | 'hint'
+  | 'win'
+  | 'tap'
+  | 'board_open'
+  | 'line_clear';
 
 // ============================================================================
-// NATIVE ANDROID / iOS AUDIO PLAYERS (Bundled organic fox vocal WAV assets)
+// NATIVE ANDROID / iOS AUDIO PLAYERS (Zero-latency preloaded studio WAV pool)
 // ============================================================================
 const NATIVE_SOURCES = {
   yip1: require('../../assets/sounds/fox_yip_1.wav'),
@@ -16,29 +25,92 @@ const NATIVE_SOURCES = {
   win: require('../../assets/sounds/fox_giggle_win.wav'),
   error: require('../../assets/sounds/fox_whine_error.wav'),
   hint: require('../../assets/sounds/fox_chirp_hint.wav'),
+  board_open: require('../../assets/sounds/board_open.wav'),
+  line_clear: require('../../assets/sounds/line_clear.wav'),
   x: require('../../assets/sounds/tile_x.wav'),
   erase: require('../../assets/sounds/tile_erase.wav'),
-  praise_sharp: require('../../assets/sounds/praise_sharp.wav'),
-  praise_incredible: require('../../assets/sounds/praise_incredible.wav'),
+  praise_nice: require('../../assets/sounds/praise_nice.wav'),
+  praise_perfect: require('../../assets/sounds/praise_perfect.wav'),
+  praise_excellent: require('../../assets/sounds/praise_excellent.wav'),
+  praise_amazing: require('../../assets/sounds/praise_amazing.wav'),
+  praise_unbelievable: require('../../assets/sounds/praise_unbelievable.wav'),
   praise_brilliant: require('../../assets/sounds/praise_brilliant.wav'),
-  praise_genius: require('../../assets/sounds/praise_genius.wav'),
-  praise_unstoppable: require('../../assets/sounds/praise_unstoppable.wav'),
-  praise_dominating: require('../../assets/sounds/praise_dominating.wav'),
   praise_outstanding: require('../../assets/sounds/praise_outstanding.wav'),
-  praise_invincible: require('../../assets/sounds/praise_invincible.wav'),
+  praise_legendary: require('../../assets/sounds/praise_legendary.wav'),
 } as const;
 
 type NativeKey = keyof typeof NATIVE_SOURCES;
 const nativePlayers: Partial<Record<NativeKey, AudioPlayer>> = {};
+// 3-voice round-robin pool for ultra-fast finger swipe X marking (zero audio drop!)
+const xSwipePool: AudioPlayer[] = [];
+let xPoolCursor = 0;
 let audioModeConfigured = false;
+let soundsPreloaded = false;
 let yipCursor = 0;
+
+function ensureAudioMode(): void {
+  if (!audioModeConfigured) {
+    audioModeConfigured = true;
+    setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+  }
+}
+
+export function preloadSounds(): void {
+  if (Platform.OS === 'web' || soundsPreloaded) return;
+  soundsPreloaded = true;
+  try {
+    ensureAudioMode();
+    if (xSwipePool.length === 0) {
+      for (let i = 0; i < 3; i++) {
+        xSwipePool.push(createAudioPlayer(NATIVE_SOURCES.x));
+      }
+    }
+    const warmKeys: NativeKey[] = [
+      'erase',
+      'yip1',
+      'yip2',
+      'yip3',
+      'board_open',
+      'line_clear',
+      'error',
+      'hint',
+      'win',
+      'praise_nice',
+      'praise_perfect',
+      'praise_excellent',
+      'praise_amazing',
+      'praise_unbelievable',
+    ];
+    for (const key of warmKeys) {
+      if (!nativePlayers[key]) {
+        nativePlayers[key] = createAudioPlayer(NATIVE_SOURCES[key]);
+      }
+    }
+  } catch {
+    // Graceful no-op
+  }
+}
+
+function playNativeXSwipe(): void {
+  try {
+    ensureAudioMode();
+    if (xSwipePool.length === 0) {
+      for (let i = 0; i < 3; i++) {
+        xSwipePool.push(createAudioPlayer(NATIVE_SOURCES.x));
+      }
+    }
+    const player = xSwipePool[xPoolCursor % xSwipePool.length];
+    xPoolCursor++;
+    player.seekTo(0).catch(() => {});
+    player.play();
+  } catch {
+    // Graceful no-op
+  }
+}
 
 function playNativeAsset(key: NativeKey): void {
   try {
-    if (!audioModeConfigured) {
-      audioModeConfigured = true;
-      setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
-    }
+    ensureAudioMode();
     let player = nativePlayers[key];
     if (!player) {
       player = createAudioPlayer(NATIVE_SOURCES[key]);
@@ -257,6 +329,16 @@ function playWebSound(kind: SoundKind): void {
       case 'erase':
         playWebChime(ctx, 370, 0.06, 0, 0.04);
         break;
+      case 'board_open':
+        [523.25, 659.25, 783.99, 987.77, 1174.66].forEach((freq, idx) => {
+          playWebChime(ctx, freq, 0.24, idx * 0.045, 0.045);
+        });
+        break;
+      case 'line_clear':
+        [783.99, 987.77, 1174.66].forEach((freq, idx) => {
+          playWebChime(ctx, freq, 0.22, idx * 0.05, 0.055);
+        });
+        break;
       case 'fox': {
         // Rotate across 3 playful fox "Yip!" variations
         const variants = [
@@ -351,9 +433,15 @@ export function playSound(kind: SoundKind, enabled: boolean): void {
     case 'hint':
       playNativeAsset('hint');
       break;
+    case 'board_open':
+      playNativeAsset('board_open');
+      break;
+    case 'line_clear':
+      playNativeAsset('line_clear');
+      break;
     case 'x':
     case 'tap':
-      playNativeAsset('x');
+      playNativeXSwipe();
       break;
     case 'erase':
       playNativeAsset('erase');
@@ -386,7 +474,7 @@ export function triggerHaptic(
 }
 
 // ============================================================================
-// INDEPENDENT ZEN KOTO BACKGROUND MUSIC CONTROLLER
+// INDEPENDENT WARM SOLO PIANO BACKGROUND MUSIC CONTROLLER
 // ============================================================================
 const ZEN_MUSIC_SOURCE = require('../../assets/sounds/zen_koto_loop.wav');
 let nativeMusicPlayer: AudioPlayer | null = null;
@@ -445,14 +533,11 @@ export function setZenMusicEnabled(enabled: boolean): void {
 
   try {
     if (enabled) {
-      if (!audioModeConfigured) {
-        audioModeConfigured = true;
-        setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
-      }
+      ensureAudioMode();
       if (!nativeMusicPlayer) {
         nativeMusicPlayer = createAudioPlayer(ZEN_MUSIC_SOURCE);
         nativeMusicPlayer.loop = true;
-        nativeMusicPlayer.volume = 0.32;
+        nativeMusicPlayer.volume = 0.36;
       }
       nativeMusicPlayer.play();
     } else if (nativeMusicPlayer) {
@@ -474,21 +559,21 @@ export type PraiseCallout = {
   sticker?: string;
 };
 
-// Exact escalating announcer ladder observed in reference gameplay video
+// Exact escalating announcer ladder from reference video (01:16 -> 01:37)
 const PRAISE_LADDER: readonly {
   text: string;
   color: string;
   shadowColor: string;
   sticker?: string;
 }[] = [
-  { text: 'Sharp', color: '#4FA296', shadowColor: '#2E6E64' },
-  { text: 'Incredible', color: '#38BDF8', shadowColor: '#0284C7', sticker: '🥳' },
-  { text: 'Brilliant', color: '#38BDF8', shadowColor: '#0369A1', sticker: '🎓👍' },
-  { text: 'Genius!', color: '#F59E0B', shadowColor: '#B45309', sticker: '😘' },
-  { text: 'Unstoppable', color: '#FBBF24', shadowColor: '#B45309', sticker: '🔥' },
-  { text: 'Dominating', color: '#F97316', shadowColor: '#C2410C', sticker: '🥳' },
-  { text: 'Outstanding', color: '#A78BFA', shadowColor: '#6D28D9', sticker: '🌟' },
-  { text: 'Invincible', color: '#EC4899', shadowColor: '#BE185D', sticker: '👑' },
+  { text: 'Nice', color: '#4FA296', shadowColor: '#2E6E64' },
+  { text: 'Perfect', color: '#38BDF8', shadowColor: '#0284C7', sticker: '🥳' },
+  { text: 'Excellent', color: '#38BDF8', shadowColor: '#0369A1', sticker: '🎓' },
+  { text: 'Amazing', color: '#F59E0B', shadowColor: '#B45309', sticker: '✨' },
+  { text: 'Unbelievable', color: '#F97316', shadowColor: '#C2410C', sticker: '🔥' },
+  { text: 'Brilliant', color: '#A78BFA', shadowColor: '#6D28D9', sticker: '🌟' },
+  { text: 'Outstanding', color: '#EC4899', shadowColor: '#BE185D', sticker: '🏆' },
+  { text: 'Legendary', color: '#F59E0B', shadowColor: '#92400E', sticker: '👑' },
 ];
 
 let praiseCounter = 0;
@@ -511,14 +596,14 @@ export function pickPraiseCallout(
 }
 
 const PRAISE_ASSET_MAP: Record<string, NativeKey> = {
-  sharp: 'praise_sharp',
-  incredible: 'praise_incredible',
+  nice: 'praise_nice',
+  perfect: 'praise_perfect',
+  excellent: 'praise_excellent',
+  amazing: 'praise_amazing',
+  unbelievable: 'praise_unbelievable',
   brilliant: 'praise_brilliant',
-  genius: 'praise_genius',
-  unstoppable: 'praise_unstoppable',
-  dominating: 'praise_dominating',
   outstanding: 'praise_outstanding',
-  invincible: 'praise_invincible',
+  legendary: 'praise_legendary',
 };
 
 export function speakPraise(text: string, enabled: boolean): void {

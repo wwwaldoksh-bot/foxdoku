@@ -163,14 +163,24 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   const paceInsight = analyzePaceInsight(foxTimestamps, elapsedSec);
   const todayIdx = new Date().getDay();
   const streakCount = Math.max(1, dailyStreak);
-  const headline =
-    puzzle.mode === 'daily' ||
-    puzzle.difficulty === 'hard' ||
-    puzzle.difficulty === 'expert' ||
-    puzzle.difficulty === 'master' ||
-    puzzle.difficulty === 'grandmaster'
+  const isFlawless = heartsRemaining === 3;
+  const headline = isFlawless
+    ? 'Surgical'
+    : puzzle.mode === 'daily' ||
+        puzzle.difficulty === 'hard' ||
+        puzzle.difficulty === 'expert' ||
+        puzzle.difficulty === 'master' ||
+        puzzle.difficulty === 'grandmaster'
       ? 'Challenge Cleared'
       : `${puzzle.title} Complete`;
+  const nextButtonLabel =
+    puzzle.mode === 'journey' && puzzle.levelNumber
+      ? `Level ${puzzle.levelNumber + 1}`
+      : 'Continue';
+  const stageDotIndex =
+    puzzle.mode === 'journey' && puzzle.levelNumber
+      ? ((puzzle.levelNumber - 1) % 8) + 1
+      : 5;
 
   const handleShare = async () => {
     const message = buildShareText({
@@ -282,47 +292,56 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </View>
         </Pressable>
       ) : (
-        <View style={[styles.backdrop, { backgroundColor: 'rgba(16,12,10,0.84)' }]}>
+        <View style={[styles.backdrop, { backgroundColor: 'rgba(16,12,10,0.86)' }]}>
           <View style={styles.clearedWrap}>
             <Text style={styles.victoryTitleGold}>{headline}</Text>
 
             <View style={styles.trumpetStage}>
-              <FoxFullBodyIcon size={138} happy />
+              <View style={styles.trumpetAuraOuter} />
+              <View style={styles.trumpetAuraInner} />
+              <FoxFullBodyIcon size={142} happy />
               <Text style={styles.trumpetEmoji}>🎺</Text>
             </View>
 
-            <Text style={styles.clearedTimeText}>
-              Time{' '}
-              <Text style={{ color: '#FDE047' }}>
-                {formatDuration(elapsedSec)}
+            {/* +1 Puzzle Piece & +1 Fox Collectibles (matching video 01:46!) */}
+            <View style={styles.rewardIconsRow}>
+              <Text style={styles.rewardIconText}>🧩 +1</Text>
+              <Text style={styles.rewardIconText}>🦊 +1</Text>
+              {earnedBonusHint && (
+                <Text style={styles.rewardIconText}>💡 +1</Text>
+              )}
+            </View>
+
+            {isFlawless ? (
+              <Text style={styles.surgicalSubtitle}>
+                Precision logic with{'\n'}absolutely zero mistakes!
               </Text>
-              {isNewBest ? '  🏆 Best!' : ''}
-            </Text>
+            ) : (
+              <Text style={styles.clearedTimeText}>
+                Time{' '}
+                <Text style={{ color: '#FDE047' }}>
+                  {formatDuration(elapsedSec)}
+                </Text>
+                {isNewBest ? '  🏆 Best!' : ''}
+              </Text>
+            )}
 
             <Text style={styles.clearedBeatText}>
               Beat <Text style={styles.clearedBeatGreen}>{beatPct}%</Text> of
-              players!
+              players • ⭐ {score > 0 ? score : puzzle.size * 1000}
             </Text>
 
-            <View style={styles.clearedBadgesRow}>
-              <View style={styles.clearedPill}>
-                <Text style={styles.clearedPillText}>
-                  ⭐ Score {score > 0 ? score : puzzle.size * 1000}
-                </Text>
+            {newAchievements.length > 0 && (
+              <View style={styles.clearedBadgesRow}>
+                {newAchievements.map((a) => (
+                  <View key={a.id} style={styles.clearedPillGreen}>
+                    <Text style={styles.clearedPillGreenText}>
+                      {a.emoji} {a.title}
+                    </Text>
+                  </View>
+                ))}
               </View>
-              {earnedBonusHint && (
-                <View style={styles.clearedPill}>
-                  <Text style={styles.clearedPillText}>💡 +1 Hint</Text>
-                </View>
-              )}
-              {newAchievements.map((a) => (
-                <View key={a.id} style={styles.clearedPillGreen}>
-                  <Text style={styles.clearedPillGreenText}>
-                    {a.emoji} {a.title}
-                  </Text>
-                </View>
-              ))}
-            </View>
+            )}
 
             <Pressable
               style={({ pressed }) => [
@@ -332,8 +351,22 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               ]}
               onPress={onNext}
             >
-              <Text style={styles.primaryBtnText}>Continue</Text>
+              <Text style={styles.primaryBtnText}>{nextButtonLabel}</Text>
             </Pressable>
+
+            {/* 8-Dot Golden Stage Progress Bar to Reward Chest (matching video 01:46!) */}
+            <View style={styles.stageDotsRow}>
+              {Array.from({ length: 8 }, (_, idx) => (
+                <View
+                  key={idx}
+                  style={[
+                    styles.stageDot,
+                    idx < stageDotIndex && styles.stageDotFilled,
+                  ]}
+                />
+              ))}
+              <Text style={styles.stageRewardIcon}>🎁</Text>
+            </View>
 
             <View style={styles.bottomRow}>
               <Pressable
@@ -853,12 +886,48 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 8,
+    marginVertical: 10,
+    position: 'relative',
+  },
+  trumpetAuraOuter: {
+    position: 'absolute',
+    width: 196,
+    height: 196,
+    borderRadius: 98,
+    backgroundColor: 'rgba(253, 224, 71, 0.14)',
+  },
+  trumpetAuraInner: {
+    position: 'absolute',
+    width: 138,
+    height: 138,
+    borderRadius: 69,
+    backgroundColor: 'rgba(254, 240, 138, 0.24)',
   },
   trumpetEmoji: {
-    fontSize: 42,
+    fontSize: 44,
     marginLeft: -16,
     marginTop: -12,
+  },
+  rewardIconsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 18,
+    marginTop: 2,
+    marginBottom: 8,
+  },
+  rewardIconText: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#FEF3C7',
+  },
+  surgicalSubtitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 6,
   },
   clearedTimeText: {
     fontSize: 20,
@@ -867,22 +936,43 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   clearedBeatText: {
-    fontSize: 18,
+    fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
-    marginTop: 6,
-    marginBottom: 14,
+    color: 'rgba(255,255,255,0.88)',
+    marginTop: 4,
+    marginBottom: 16,
   },
   clearedBeatGreen: {
     color: '#4ADE80',
     fontWeight: '900',
+  },
+  stageDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    marginTop: 14,
+    marginBottom: 6,
+  },
+  stageDot: {
+    width: 15,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+  },
+  stageDotFilled: {
+    backgroundColor: '#F59E0B',
+  },
+  stageRewardIcon: {
+    fontSize: 22,
+    marginLeft: 4,
   },
   clearedBadgesRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
     gap: 8,
-    marginBottom: 18,
+    marginBottom: 14,
   },
   clearedPill: {
     backgroundColor: 'rgba(255,255,255,0.16)',

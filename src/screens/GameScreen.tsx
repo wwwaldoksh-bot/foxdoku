@@ -48,6 +48,7 @@ import {
   pickPraiseCallout,
   playSound,
   PraiseCallout,
+  preloadSounds,
   speakPraise,
   triggerHaptic,
 } from '../utils/feedback';
@@ -187,9 +188,17 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const [elapsedSec, setElapsedSec] = useState(() => matchingSaved?.elapsedSec ?? 0);
   const [hintsUsed, setHintsUsed] = useState(() => matchingSaved?.hintsUsed ?? 0);
   const [score, setScore] = useState(0);
+  const [displayScore, setDisplayScore] = useState(0);
+  const [scoreGreenFlash, setScoreGreenFlash] = useState(false);
+  const scorePulseAnim = useRef(new Animated.Value(1)).current;
+  const displayScoreRef = useRef(0);
   const [foxTimestamps, setFoxTimestamps] = useState<number[]>([]);
   const [tilePop, setTilePop] = useState<TilePopEvent | null>(null);
   const tilePopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [celebrateCells, setCelebrateCells] = useState<Set<string> | null>(null);
+  const celebrateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const celebratedLinesRef = useRef<Set<string>>(new Set());
+  const [perfectBanner, setPerfectBanner] = useState(false);
   const [halfwayBanner, setHalfwayBanner] = useState(false);
   const halfwayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [inputMode, setInputMode] = useState<InputMode>('classic');
@@ -219,12 +228,59 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const praiseScale = useRef(new Animated.Value(0.6)).current;
   const praiseOpacity = useRef(new Animated.Value(0)).current;
   const praiseLift = useRef(new Animated.Value(8)).current;
+  const saveDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const soundOn = progress.settings.soundEnabled;
   const voiceOn = progress.settings.voiceEnabled;
   const hapticsOn = progress.settings.hapticsEnabled;
   const autoXOn = progress.settings.autoX;
   const foxSkin = progress.settings.foxSkin;
+
+  // Pre-warm native audio players once so every tap/swipe is zero-latency
+  useEffect(() => {
+    preloadSounds();
+  }, []);
+
+  // Smoothly roll displayed score upward while flashing vibrant emerald green (matching video 00:54-01:39!)
+  useEffect(() => {
+    if (score === 0) {
+      displayScoreRef.current = 0;
+      setDisplayScore(0);
+      setScoreGreenFlash(false);
+      return;
+    }
+    const startVal = displayScoreRef.current;
+    const diff = score - startVal;
+    if (diff <= 0) {
+      displayScoreRef.current = score;
+      setDisplayScore(score);
+      return;
+    }
+    setScoreGreenFlash(true);
+    scorePulseAnim.setValue(1.18);
+    Animated.spring(scorePulseAnim, {
+      toValue: 1,
+      friction: 5,
+      tension: 180,
+      useNativeDriver: true,
+    }).start();
+
+    const steps = 14;
+    let frame = 0;
+    const interval = setInterval(() => {
+      frame++;
+      const nextVal =
+        frame >= steps ? score : Math.round(startVal + (diff * frame) / steps);
+      displayScoreRef.current = nextVal;
+      setDisplayScore(nextVal);
+      if (frame >= steps) {
+        clearInterval(interval);
+        setTimeout(() => setScoreGreenFlash(false), 320);
+      }
+    }, 26);
+
+    return () => clearInterval(interval);
+  }, [score, scorePulseAnim]);
 
   const triggerPraise = useCallback(
     (foxesFound: number): PraiseCallout | null => {
@@ -297,8 +353,14 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     setElapsedSec(saved?.elapsedSec ?? 0);
     setHintsUsed(saved?.hintsUsed ?? 0);
     setScore(0);
+    displayScoreRef.current = 0;
+    setDisplayScore(0);
+    setScoreGreenFlash(false);
     setFoxTimestamps([]);
     setTilePop(null);
+    setCelebrateCells(null);
+    celebratedLinesRef.current = new Set();
+    setPerfectBanner(false);
     setHalfwayBanner(false);
     setFocusedRegion(null);
     setViolatedRule(null);
@@ -309,6 +371,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     setIsSolved(false);
     setShowVictory(false);
     setShowGameOver(false);
+
+    // Shimmering harp glissando as the diagonal wave tiles appear (matching video 00:22!)
+    playSound('board_open', soundOn);
 
     // Show brief Challenge or Win Streak splash banner on fresh starts
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -369,18 +434,30 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     });
   }, [isSolved, onSaveSession, puzzle, showGameOver]);
 
-  // Auto-save whenever board, hearts, or every 5 seconds
+  // Debounced auto-save (900ms) so fast finger-swiping across tiles does ZERO disk writes mid-drag!
   useEffect(() => {
     if (isSolved || showGameOver) return;
-    persistCurrentSession();
+    if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current);
+    saveDebounceRef.current = setTimeout(() => {
+      persistCurrentSession();
+    }, 900);
+    return () => {
+      if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current);
+    };
   }, [board, hearts, isSolved, persistCurrentSession, showGameOver]);
+
+  const handleBackHomePress = useCallback(() => {
+    if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current);
+    persistCurrentSession();
+    onBackHome();
+  }, [onBackHome, persistCurrentSession]);
 
   useEffect(() => {
     if (isSolved || showGameOver || showSettings) return;
     const timer = setInterval(() => {
       setElapsedSec((prev) => {
         const next = prev + 1;
-        if (next % 5 === 0) {
+        if (next % 10 === 0) {
           elapsedRef.current = next;
           persistCurrentSession();
         }
@@ -450,6 +527,29 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     ]);
   }, []);
 
+  const triggerLineThumbsUp = useCallback(
+    (cells: string[], anchorRow: number, anchorCol: number) => {
+      if (cells.length === 0) return;
+      setCelebrateCells(new Set(cells));
+      playSound('line_clear', soundOn);
+      if (celebrateTimerRef.current) clearTimeout(celebrateTimerRef.current);
+      celebrateTimerRef.current = setTimeout(() => setCelebrateCells(null), 500);
+
+      // Show cheerful 🎓 smart-deduction sticker on crisp manual line completions (matching video 00:31/00:48/01:02!)
+      setTilePop({
+        row: anchorRow,
+        col: anchorCol,
+        scoreText: '',
+        showClear: false,
+        sticker: '🎓',
+        key: Date.now(),
+      });
+      if (tilePopTimerRef.current) clearTimeout(tilePopTimerRef.current);
+      tilePopTimerRef.current = setTimeout(() => setTilePop(null), 760);
+    },
+    [soundOn]
+  );
+
   const handleMarkX = useCallback(
     (row: number, col: number, mode: 'add' | 'remove') => {
       setActiveHint(null);
@@ -466,11 +566,51 @@ export const GameScreen: React.FC<GameScreenProps> = ({
               ? nextMask
               : prevMask;
           });
+
+          // Check if the player manually finished marking all X's in this row or column (video 00:45 / 01:11!)
+          const n = puzzle.size;
+          const celebList: string[] = [];
+          const rowKey = `r-${row}`;
+          if (!celebratedLinesRef.current.has(rowKey)) {
+            let xCount = 0;
+            for (let c = 0; c < n; c++) {
+              if (next[row][c] === 'x' || next[row][c] === 'auto_x') xCount++;
+            }
+            if (xCount === n - 1) {
+              celebratedLinesRef.current.add(rowKey);
+              for (let c = 0; c < n; c++) {
+                if (next[row][c] === 'x' || next[row][c] === 'auto_x') {
+                  celebList.push(`${row},${c}`);
+                }
+              }
+            }
+          }
+          const colKey = `c-${col}`;
+          if (!celebratedLinesRef.current.has(colKey)) {
+            let xCount = 0;
+            for (let r = 0; r < n; r++) {
+              if (next[r][col] === 'x' || next[r][col] === 'auto_x') xCount++;
+            }
+            if (xCount === n - 1) {
+              celebratedLinesRef.current.add(colKey);
+              for (let r = 0; r < n; r++) {
+                if (next[r][col] === 'x' || next[r][col] === 'auto_x') {
+                  celebList.push(`${r},${col}`);
+                }
+              }
+            }
+          }
+          if (celebList.length > 0) {
+            setTimeout(() => triggerLineThumbsUp(celebList, row, col), 40);
+          }
+
           return next;
         }
         if (mode === 'remove' && cur === 'x') {
           const next = cloneBoard(prev);
           next[row][col] = 'empty';
+          celebratedLinesRef.current.delete(`r-${row}`);
+          celebratedLinesRef.current.delete(`c-${col}`);
           playSound('erase', soundOn);
           triggerHaptic('light', hapticsOn);
           return next;
@@ -478,7 +618,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         return prev;
       });
     },
-    [hapticsOn, revealAroundCells, soundOn]
+    [hapticsOn, puzzle.size, revealAroundCells, soundOn, triggerLineThumbsUp]
   );
 
   const commitValidFox = useCallback(
@@ -561,6 +701,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         );
         setRevealedMystery(allRevealed);
         setIsSolved(true);
+        if (heartsRef.current === 3) {
+          setPerfectBanner(true);
+        }
 
         const meta = onPuzzleSolved(
           puzzle,
@@ -572,10 +715,11 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         setVictoryMeta(meta);
 
         setTimeout(() => {
+          setPerfectBanner(false);
           playSound('win', soundOn);
           triggerHaptic('success', hapticsOn);
           setShowVictory(true);
-        }, 650);
+        }, 820);
       }
     },
     [
@@ -720,8 +864,14 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     setElapsedSec(0);
     setHintsUsed(0);
     setScore(0);
+    displayScoreRef.current = 0;
+    setDisplayScore(0);
+    setScoreGreenFlash(false);
     setFoxTimestamps([]);
     setTilePop(null);
+    setCelebrateCells(null);
+    celebratedLinesRef.current = new Set();
+    setPerfectBanner(false);
     setHalfwayBanner(false);
     setFocusedRegion(null);
     setViolatedRule(null);
@@ -731,7 +881,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     setShowGameOver(false);
     setShowVictory(false);
     setIsSolved(false);
-    playSound('tap', soundOn);
+    playSound('board_open', soundOn);
   };
 
   const boardSizePx = Math.max(
@@ -776,7 +926,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 { backgroundColor: theme.surface },
                 pressed && styles.pressed,
               ]}
-              onPress={onBackHome}
+              onPress={handleBackHomePress}
               accessibilityLabel="Back"
             >
               <BackIcon size={21} color={theme.ink} />
@@ -798,14 +948,21 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
               <View style={styles.statCol}>
                 <Text style={[styles.statLabel, { color: theme.inkSoft }]}>Score</Text>
-                <Text
+                <Animated.Text
                   style={[
                     styles.statVal,
-                    { color: score > 0 ? '#B5409C' : theme.ink },
+                    {
+                      color: scoreGreenFlash
+                        ? '#3BB82D'
+                        : displayScore > 0
+                          ? '#D97706'
+                          : theme.ink,
+                      transform: [{ scale: scorePulseAnim }],
+                    },
                   ]}
                 >
-                  {score}
-                </Text>
+                  {displayScore}
+                </Animated.Text>
               </View>
 
               <View style={styles.statCol}>
@@ -1047,6 +1204,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 errorCell={errorCell}
                 lastPlacedFox={lastPlacedFox}
                 tilePop={tilePop}
+                celebrateCells={celebrateCells}
+                perfectBanner={perfectBanner}
                 isSolved={isSolved}
                 disabled={isSolved || showGameOver}
                 onStartStroke={pushSnapshot}

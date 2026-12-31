@@ -38,6 +38,8 @@ type PuzzleBoardProps = {
   errorCell: CellCoord | null;
   lastPlacedFox: CellCoord | null;
   tilePop?: TilePopEvent | null;
+  celebrateCells?: Set<string> | null;
+  perfectBanner?: boolean;
   isSolved: boolean;
   disabled: boolean;
   onStartStroke: () => void;
@@ -60,6 +62,7 @@ type BoardCellProps = {
   isCrosshair: boolean;
   isMysteryHidden: boolean;
   isError: boolean;
+  isCelebrating: boolean;
   isHintTarget: boolean;
   isHintContext: boolean;
   isSolved: boolean;
@@ -83,6 +86,7 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
     isCrosshair,
     isMysteryHidden,
     isError,
+    isCelebrating,
     isHintTarget,
     isHintContext,
     isSolved,
@@ -224,9 +228,15 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
           </Text>
         )}
 
-        {/* Pure-White Rounded-Cap X Marks */}
+        {/* Pure-White Rounded-Cap X Marks (or brief crisp 👍 flash when player completes a line!) */}
         {!isError && (mark === 'x' || mark === 'auto_x') && (
-          <TileXMark size={xSize} manual={mark === 'x'} />
+          isCelebrating ? (
+            <Text style={{ fontSize: Math.max(16, Math.floor(cellSize * 0.54)) }}>
+              👍
+            </Text>
+          ) : (
+            <TileXMark size={xSize} manual={mark === 'x'} />
+          )
         )}
 
         {/* Stationary Fox Piece — only its eyes naturally blink or wink! */}
@@ -269,6 +279,8 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
   activeHint,
   errorCell,
   tilePop,
+  celebrateCells,
+  perfectBanner,
   isSolved,
   disabled,
   onStartStroke,
@@ -315,7 +327,9 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
   }, [tilePop, popOpacity, popRise, popScale]);
 
   const [activeCell, setActiveCell] = useState<CellCoord | null>(null);
+  const activeCellRef = useRef<CellCoord | null>(null);
   useEffect(() => {
+    activeCellRef.current = null;
     setActiveCell(null);
   }, [puzzle.id, isSolved]);
 
@@ -358,6 +372,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
     cellSize,
     tileGap,
     inputMode,
+    crosshairHighlight,
     disabled,
     onStartStroke,
     onMarkX,
@@ -369,6 +384,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
     cellSize,
     tileGap,
     inputMode,
+    crosshairHighlight,
     disabled,
     onStartStroke,
     onMarkX,
@@ -461,7 +477,14 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
           if (latestRef.current.disabled) return;
           const cell = coordFromEvent(evt);
           if (!cell) return;
-          setActiveCell(cell);
+          if (
+            latestRef.current.crosshairHighlight &&
+            (activeCellRef.current?.row !== cell.row ||
+              activeCellRef.current?.col !== cell.col)
+          ) {
+            activeCellRef.current = cell;
+            setActiveCell(cell);
+          }
           startCellRef.current = cell;
           visitedCellsRef.current = new Set([`${cell.row},${cell.col}`]);
           hasDraggedRef.current = false;
@@ -478,7 +501,14 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
           if (latestRef.current.inputMode === 'fox') return;
           const cell = coordFromEvent(evt);
           if (!cell || !startCellRef.current) return;
-          setActiveCell(cell);
+          if (
+            latestRef.current.crosshairHighlight &&
+            (activeCellRef.current?.row !== cell.row ||
+              activeCellRef.current?.col !== cell.col)
+          ) {
+            activeCellRef.current = cell;
+            setActiveCell(cell);
+          }
           const key = `${cell.row},${cell.col}`;
           if (!visitedCellsRef.current.has(key)) {
             if (!hasDraggedRef.current) {
@@ -672,6 +702,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
                     isCrosshair={isCrosshair}
                     isMysteryHidden={isHidden}
                     isError={isError}
+                    isCelebrating={celebrateCells ? celebrateCells.has(key) : false}
                     isHintTarget={hintTargetSet.has(key)}
                     isHintContext={hintContextSet.has(key)}
                     isSolved={isSolved}
@@ -683,7 +714,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
             </View>
           ))}
 
-          {/* Floating +Score / Clear! / Playful Emoji Sticker right above newly placed Fox */}
+          {/* Floating +Score / Clear! / Playful Emoji Sticker right above newly placed Fox (matching video 00:53-01:37!) */}
           {tilePop && (
             <Animated.View
               key={tilePop.key}
@@ -694,13 +725,13 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
                   left: Math.max(
                     4,
                     Math.min(
-                      gridPx - 92,
-                      tilePop.col * (cellSize + tileGap) + cellSize / 2 - 46
+                      gridPx - 104,
+                      tilePop.col * (cellSize + tileGap) + cellSize / 2 - 52
                     )
                   ),
                   top: Math.max(
-                    -10,
-                    tilePop.row * (cellSize + tileGap) - 18
+                    -12,
+                    tilePop.row * (cellSize + tileGap) - 20
                   ),
                   opacity: popOpacity,
                   transform: [{ translateY: popRise }, { scale: popScale }],
@@ -711,16 +742,21 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
                 {tilePop.sticker ? (
                   <Text style={styles.tilePopSticker}>{tilePop.sticker}</Text>
                 ) : null}
-                <View style={styles.scorePopBadge}>
+                {tilePop.scoreText ? (
                   <Text style={styles.scorePopText}>{tilePop.scoreText}</Text>
-                </View>
+                ) : null}
               </View>
               {tilePop.showClear && (
-                <View style={styles.clearMicroBadge}>
-                  <Text style={styles.clearMicroText}>Clear!</Text>
-                </View>
+                <Text style={styles.clearMicroText}>Clear!</Text>
               )}
             </Animated.View>
+          )}
+
+          {/* Flawless Finish Banner along bottom of board (matching video 01:37!) */}
+          {perfectBanner && (
+            <View pointerEvents="none" style={styles.perfectBannerWrap}>
+              <Text style={styles.perfectBannerText}>Perfectly marked!</Text>
+            </View>
           )}
         </View>
       </View>
@@ -838,49 +874,52 @@ const styles = StyleSheet.create({
   },
   tilePopWrap: {
     position: 'absolute',
-    width: 92,
+    width: 104,
     alignItems: 'center',
     zIndex: 15,
   },
   tilePopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   tilePopSticker: {
-    fontSize: 16,
-  },
-  scorePopBadge: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#F59E0B',
-    borderWidth: 1.5,
-    borderRadius: 999,
-    paddingHorizontal: 7,
-    paddingVertical: 1.5,
-    shadowColor: '#7C2D12',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 4,
+    fontSize: 22,
   },
   scorePopText: {
-    color: '#B45309',
-    fontSize: 12,
+    color: '#FDE047',
+    fontSize: 19,
     fontWeight: '900',
-  },
-  clearMicroBadge: {
-    marginTop: 2,
-    backgroundColor: '#F59E0B',
-    borderColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderRadius: 999,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    letterSpacing: -0.3,
+    textShadowColor: '#92400E',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 3,
   },
   clearMicroText: {
-    color: '#FFFFFF',
-    fontSize: 9.5,
+    marginTop: 1,
+    color: '#FACC15',
+    fontSize: 15,
+    fontWeight: '900',
+    letterSpacing: 0.2,
+    textShadowColor: '#78350F',
+    textShadowOffset: { width: 0, height: 1.5 },
+    textShadowRadius: 2.5,
+  },
+  perfectBannerWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 6,
+    alignItems: 'center',
+    zIndex: 18,
+  },
+  perfectBannerText: {
+    color: '#FDE047',
+    fontSize: 18,
     fontWeight: '900',
     letterSpacing: 0.3,
+    textShadowColor: '#7C2D12',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 3,
   },
 });

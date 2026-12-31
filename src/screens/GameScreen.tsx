@@ -42,6 +42,7 @@ import {
   PuzzleData,
 } from '../engine/types';
 import { formatDuration, PlayerProgress, SavedGameSession } from '../storage/progress';
+import { CHALLENGE_LINES, pickFromSeed } from '../data/quotes';
 import { AppTheme, COLOR_BLIND_SYMBOLS } from '../theme/themes';
 import {
   pickPraiseCallout,
@@ -1059,7 +1060,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 >
                   <Text style={styles.challengeTitle}>🎯 Challenge</Text>
                   <Text style={styles.challengeBody}>
-                    This challenge was made for a legendary mind.
+                    {pickFromSeed(CHALLENGE_LINES, puzzle.seed)}
                   </Text>
                 </Pressable>
               )}

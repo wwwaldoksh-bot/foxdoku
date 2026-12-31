@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { FOXDOKU_QUOTES, pickNextSplashQuote, SplashQuote } from '../data/quotes';
 import { AppTheme } from '../theme/themes';
 import { FoxdokuLogo, FoxIcon, FoxSilhouetteIcon } from './Icons';
 
@@ -8,36 +10,43 @@ type SplashIntroProps = {
   onFinish: () => void;
 };
 
-const QUOTES = [
-  {
-    text: '“Many of life’s failures are people who did not realize how close they were to success when they gave up.”',
-    author: '— Thomas A. Edison',
-  },
-  {
-    text: '“Happiness is not something you postpone for the future; it is something you design for the present.”',
-    author: '— Jim Rohn',
-  },
-  {
-    text: '“Patience and clarity turn the trickiest grid into a calm garden.”',
-    author: '— Autumn Proverb',
-  },
-];
+const LAST_QUOTE_KEY = 'foxdoku_last_quote_idx';
 
 export const SplashIntro: React.FC<SplashIntroProps> = ({ theme, onFinish }) => {
   const [stage, setStage] = useState<'studio' | 'quote'>('studio');
-  const [quote] = useState(() => QUOTES[Math.floor(Math.random() * QUOTES.length)]);
+  const [quote, setQuote] = useState<SplashQuote>(() => pickNextSplashQuote());
   const progressAnim = useRef(new Animated.Value(0)).current;
   const barWidthRef = useRef(260);
   const [barWidth, setBarWidth] = useState(260);
 
+  // Ensure consecutive app launches never repeat the exact same quote
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(LAST_QUOTE_KEY)
+      .then((raw) => {
+        if (!active) return;
+        const prevIdx = raw !== null ? Number(raw) : -1;
+        let nextIdx = Math.floor(Math.random() * FOXDOKU_QUOTES.length);
+        if (nextIdx === prevIdx && FOXDOKU_QUOTES.length > 1) {
+          nextIdx = (nextIdx + 1) % FOXDOKU_QUOTES.length;
+        }
+        setQuote(FOXDOKU_QUOTES[nextIdx]);
+        AsyncStorage.setItem(LAST_QUOTE_KEY, String(nextIdx)).catch(() => {});
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (stage === 'studio') {
-      const t = setTimeout(() => setStage('quote'), 1050);
+      const t = setTimeout(() => setStage('quote'), 1000);
       return () => clearTimeout(t);
     }
     const anim = Animated.timing(progressAnim, {
       toValue: 1,
-      duration: 1400,
+      duration: 2100,
       useNativeDriver: false,
     });
     anim.start(({ finished }) => {

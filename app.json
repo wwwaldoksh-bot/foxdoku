@@ -8,11 +8,6 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#FAF2EC",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FAF2EC"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.foxdoku.app"
@@ -39,6 +34,16 @@
         "expo-audio",
         {
           "microphonePermission": false
+        }
+      ],
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FAF2EC"
         }
       ]
     ],

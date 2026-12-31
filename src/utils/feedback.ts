@@ -456,29 +456,31 @@ export function setZenMusicEnabled(enabled: boolean): void {
 }
 
 // ============================================================================
-// ENTHUSIASTIC ENGLISH PRAISE CALLOUTS (Spoken Aloud + Visual Pop-Up!)
+// MEOWDOKU-EXACT ANNOUNCER PRAISE LADDER (Spoken Aloud + Pastel Bubble Pop-Up!)
 // ============================================================================
 export type PraiseCallout = {
   id: number;
   text: string;
   color: string;
   shadowColor: string;
+  sticker?: string;
 };
 
-const PRAISE_TIERS: readonly {
-  words: readonly string[];
+// Exact escalating announcer ladder observed in reference gameplay video
+const PRAISE_LADDER: readonly {
+  text: string;
   color: string;
   shadowColor: string;
+  sticker?: string;
 }[] = [
-  { words: ['Good!', 'Nice!', 'Clever!'], color: '#22C55E', shadowColor: '#15803D' },
-  { words: ['Great!', 'Exciting!', 'Sweet!'], color: '#0EA5E9', shadowColor: '#0369A1' },
-  { words: ['Awesome!', 'Brilliant!', 'Fantastic!'], color: '#F97316', shadowColor: '#C2410C' },
-  { words: ['Amazing!', 'Incredible!', 'Superb!'], color: '#D946EF', shadowColor: '#A21CAF' },
-  {
-    words: ['Extraordinary!', 'Magnificent!', 'Unbelievable!', 'Phenomenal!'],
-    color: '#F59E0B',
-    shadowColor: '#B45309',
-  },
+  { text: 'Sharp', color: '#4FA296', shadowColor: '#2E6E64' },
+  { text: 'Incredible', color: '#38BDF8', shadowColor: '#0284C7', sticker: '🥳' },
+  { text: 'Brilliant', color: '#38BDF8', shadowColor: '#0369A1', sticker: '🎓👍' },
+  { text: 'Genius!', color: '#F59E0B', shadowColor: '#B45309', sticker: '😘' },
+  { text: 'Unstoppable', color: '#FBBF24', shadowColor: '#B45309', sticker: '🔥' },
+  { text: 'Dominating', color: '#F97316', shadowColor: '#C2410C', sticker: '🥳' },
+  { text: 'Outstanding', color: '#A78BFA', shadowColor: '#6D28D9', sticker: '🌟' },
+  { text: 'Invincible', color: '#EC4899', shadowColor: '#BE185D', sticker: '👑' },
 ];
 
 let praiseCounter = 0;
@@ -488,16 +490,16 @@ export function pickPraiseCallout(
   boardSize: number
 ): PraiseCallout {
   const isFinal = foxesFound >= boardSize;
-  const tierIdx = isFinal
-    ? PRAISE_TIERS.length - 1
-    : Math.min(PRAISE_TIERS.length - 1, Math.max(0, foxesFound - 1));
-  const tier = PRAISE_TIERS[tierIdx];
-  const word = tier.words[Math.floor(Math.random() * tier.words.length)];
+  const idx = isFinal
+    ? PRAISE_LADDER.length - 1
+    : Math.min(PRAISE_LADDER.length - 1, Math.max(0, foxesFound - 1));
+  const tier = PRAISE_LADDER[idx];
   return {
     id: ++praiseCounter,
-    text: word,
+    text: tier.text,
     color: tier.color,
     shadowColor: tier.shadowColor,
+    sticker: tier.sticker,
   };
 }
 
@@ -512,15 +514,16 @@ export function speakPraise(text: string, enabled: boolean): void {
       synth.cancel();
       const utter = new SpeechSynthesisUtterance(clean);
       utter.lang = 'en-US';
-      utter.pitch = 1.14;
-      utter.rate = 1.06;
-      utter.volume = 0.95;
+      // Confident, warm, slightly deeper game-show announcer pitch
+      utter.pitch = 0.94;
+      utter.rate = 0.98;
+      utter.volume = 0.96;
       const voices = synth.getVoices();
       const preferred =
         voices.find(
           (v) =>
             v.lang.startsWith('en') &&
-            /google|samantha|aria|jenny|natural|enhanced/i.test(v.name)
+            /google us english|daniel|alex|david|guy|mark|natural|enhanced/i.test(v.name)
         ) ?? voices.find((v) => v.lang.startsWith('en'));
       if (preferred) utter.voice = preferred;
       synth.speak(utter);
@@ -534,11 +537,52 @@ export function speakPraise(text: string, enabled: boolean): void {
     Speech.stop();
     Speech.speak(clean, {
       language: 'en-US',
-      pitch: 1.14,
-      rate: 1.04,
+      pitch: 0.94,
+      rate: 0.98,
     });
   } catch {
     // Graceful no-op
   }
 }
+
+export function computeBeatPercent(
+  boardSize: number,
+  elapsedSec: number,
+  heartsRemaining: number
+): string {
+  // Baseline par time scales smoothly with board size (5x5 ~ 28s ... 10x10 ~ 210s)
+  const parSec = Math.max(20, (boardSize - 3) * (boardSize - 2) * 3.8);
+  const ratio = elapsedSec / parSec;
+  let pct = 98.4 - Math.min(54, Math.max(0, (ratio - 0.35) * 32));
+  if (heartsRemaining === 3) pct += 1.4;
+  else if (heartsRemaining === 1) pct -= 3.2;
+  pct = Math.max(38.5, Math.min(99.6, pct));
+  return pct.toFixed(1);
+}
+
+export function analyzePaceInsight(
+  foxTimestamps: readonly number[],
+  totalSec: number
+): string {
+  if (foxTimestamps.length < 3) {
+    return 'Clean, focused logic from start to finish!';
+  }
+  const mid = Math.floor(foxTimestamps.length / 2);
+  const firstHalfTime = Math.max(1, foxTimestamps[mid - 1]);
+  const secondHalfTime = Math.max(
+    1,
+    (foxTimestamps[foxTimestamps.length - 1] ?? totalSec) - foxTimestamps[mid - 1]
+  );
+  const firstRate = mid / firstHalfTime;
+  const secondRate = (foxTimestamps.length - mid) / secondHalfTime;
+
+  if (secondRate > firstRate * 1.28) {
+    return 'You picked up the pace in the second half!';
+  }
+  if (firstRate > secondRate * 1.28) {
+    return 'Blazing fast start with a careful endgame!';
+  }
+  return 'Smooth, steady zen rhythm all the way through!';
+}
+
 

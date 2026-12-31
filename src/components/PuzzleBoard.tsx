@@ -13,6 +13,15 @@ import { FoxIcon, TileXMark } from './Icons';
 
 export type InputMode = 'classic' | 'fox';
 
+export type TilePopEvent = {
+  row: number;
+  col: number;
+  scoreText: string;
+  showClear: boolean;
+  sticker?: string;
+  key: number;
+};
+
 type PuzzleBoardProps = {
   puzzle: PuzzleData;
   board: CellMark[][];
@@ -28,6 +37,7 @@ type PuzzleBoardProps = {
   activeHint: HintAction | null;
   errorCell: CellCoord | null;
   lastPlacedFox: CellCoord | null;
+  tilePop?: TilePopEvent | null;
   isSolved: boolean;
   disabled: boolean;
   onStartStroke: () => void;
@@ -36,6 +46,8 @@ type PuzzleBoardProps = {
 };
 
 type BoardCellProps = {
+  puzzleId: string;
+  waveIndex: number;
   cellSize: number;
   tileRadius: number;
   mark: CellMark;
@@ -57,6 +69,8 @@ type BoardCellProps = {
 
 const BoardCell: React.FC<BoardCellProps> = React.memo(
   ({
+    puzzleId,
+    waveIndex,
     cellSize,
     tileRadius,
     mark,
@@ -75,9 +89,26 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
     errorFlashColor,
     mysteryBgColor,
   }) => {
+    const enterAnim = useRef(new Animated.Value(0)).current;
     const scaleAnim = useRef(new Animated.Value(1)).current;
     const wasFoxRef = useRef(mark === 'fox');
     const shakeAnim = useRef(new Animated.Value(0)).current;
+
+    // Diagonal wave entrance whenever a new puzzle opens
+    useEffect(() => {
+      enterAnim.setValue(0);
+      const anim = Animated.sequence([
+        Animated.delay(Math.min(360, waveIndex * 20)),
+        Animated.spring(enterAnim, {
+          toValue: 1,
+          friction: 7,
+          tension: 170,
+          useNativeDriver: true,
+        }),
+      ]);
+      anim.start();
+      return () => anim.stop();
+    }, [puzzleId, waveIndex, enterAnim]);
 
     useEffect(() => {
       // Animate entrance ONCE when transitioning into a fox; stay rock-solid afterwards
@@ -110,6 +141,10 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
 
     const foxSize = Math.max(22, Math.floor(cellSize * 0.8));
     const xSize = Math.max(14, Math.floor(cellSize * 0.52));
+    const enterScale = enterAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0.68, 1],
+    });
 
     return (
       <Animated.View
@@ -125,8 +160,8 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
               : isMysteryHidden
                 ? mysteryBgColor
                 : bgColor,
-            opacity: isDimmed ? 0.38 : 1,
-            transform: [{ translateX: shakeAnim }],
+            opacity: isDimmed ? 0.38 : enterAnim,
+            transform: [{ translateX: shakeAnim }, { scale: enterScale }],
           },
         ]}
       >
@@ -171,7 +206,7 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
         )}
 
         {/* Mystery '?' glyph */}
-        {isMysteryHidden && mark === 'empty' && (
+        {isMysteryHidden && mark === 'empty' && !isError && (
           <Text
             style={[
               styles.mysteryText,
@@ -182,8 +217,15 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
           </Text>
         )}
 
+        {/* Cracked Heart Flash on Wrong Placement (reverts to empty — zero Auto-X!) */}
+        {isError && (
+          <Text style={{ fontSize: Math.max(18, Math.floor(cellSize * 0.56)) }}>
+            💔
+          </Text>
+        )}
+
         {/* Pure-White Rounded-Cap X Marks */}
-        {(mark === 'x' || mark === 'auto_x') && (
+        {!isError && (mark === 'x' || mark === 'auto_x') && (
           <TileXMark size={xSize} manual={mark === 'x'} />
         )}
 
@@ -226,6 +268,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
   showCoordinates,
   activeHint,
   errorCell,
+  tilePop,
   isSolved,
   disabled,
   onStartStroke,
@@ -241,6 +284,35 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
   const availableGrid = boardSizePx - cardPadding * 2 - coordGutter;
   const cellSize = Math.floor((availableGrid - tileGap * (n - 1)) / n);
   const gridPx = cellSize * n + tileGap * (n - 1);
+
+  const popRise = useRef(new Animated.Value(0)).current;
+  const popOpacity = useRef(new Animated.Value(0)).current;
+  const popScale = useRef(new Animated.Value(0.65)).current;
+
+  useEffect(() => {
+    if (!tilePop) return;
+    popRise.setValue(6);
+    popOpacity.setValue(0);
+    popScale.setValue(0.65);
+    Animated.parallel([
+      Animated.spring(popScale, {
+        toValue: 1,
+        friction: 5,
+        tension: 190,
+        useNativeDriver: true,
+      }),
+      Animated.timing(popOpacity, {
+        toValue: 1,
+        duration: 120,
+        useNativeDriver: true,
+      }),
+      Animated.timing(popRise, {
+        toValue: -26,
+        duration: 850,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [tilePop, popOpacity, popRise, popScale]);
 
   const [activeCell, setActiveCell] = useState<CellCoord | null>(null);
   useEffect(() => {
@@ -582,6 +654,8 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
                 return (
                   <BoardCell
                     key={c}
+                    puzzleId={puzzle.id}
+                    waveIndex={r + c}
                     cellSize={cellSize}
                     tileRadius={tileRadius}
                     mark={board[r][c]}
@@ -608,6 +682,46 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
               })}
             </View>
           ))}
+
+          {/* Floating +Score / Clear! / Playful Emoji Sticker right above newly placed Fox */}
+          {tilePop && (
+            <Animated.View
+              key={tilePop.key}
+              pointerEvents="none"
+              style={[
+                styles.tilePopWrap,
+                {
+                  left: Math.max(
+                    4,
+                    Math.min(
+                      gridPx - 92,
+                      tilePop.col * (cellSize + tileGap) + cellSize / 2 - 46
+                    )
+                  ),
+                  top: Math.max(
+                    -10,
+                    tilePop.row * (cellSize + tileGap) - 18
+                  ),
+                  opacity: popOpacity,
+                  transform: [{ translateY: popRise }, { scale: popScale }],
+                },
+              ]}
+            >
+              <View style={styles.tilePopRow}>
+                {tilePop.sticker ? (
+                  <Text style={styles.tilePopSticker}>{tilePop.sticker}</Text>
+                ) : null}
+                <View style={styles.scorePopBadge}>
+                  <Text style={styles.scorePopText}>{tilePop.scoreText}</Text>
+                </View>
+              </View>
+              {tilePop.showClear && (
+                <View style={styles.clearMicroBadge}>
+                  <Text style={styles.clearMicroText}>Clear!</Text>
+                </View>
+              )}
+            </Animated.View>
+          )}
         </View>
       </View>
     </View>
@@ -721,5 +835,52 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(92, 58, 40, 0.55)',
     backgroundColor: 'rgba(92, 58, 40, 0.08)',
     zIndex: 1,
+  },
+  tilePopWrap: {
+    position: 'absolute',
+    width: 92,
+    alignItems: 'center',
+    zIndex: 15,
+  },
+  tilePopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  tilePopSticker: {
+    fontSize: 16,
+  },
+  scorePopBadge: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#F59E0B',
+    borderWidth: 1.5,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
+    shadowColor: '#7C2D12',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  scorePopText: {
+    color: '#B45309',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  clearMicroBadge: {
+    marginTop: 2,
+    backgroundColor: '#F59E0B',
+    borderColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  clearMicroText: {
+    color: '#FFFFFF',
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.3,
   },
 });

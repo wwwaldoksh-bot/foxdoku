@@ -23,7 +23,7 @@ import {
   SweepCritterIcon,
   TreatLifeIcon,
 } from '../components/Icons';
-import { InputMode, PuzzleBoard } from '../components/PuzzleBoard';
+import { InputMode, PuzzleBoard, TilePopEvent } from '../components/PuzzleBoard';
 import { GameOverModal, VictoryModal } from '../components/ResultModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { AchievementDef } from '../engine/achievements';
@@ -183,6 +183,12 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const [hearts, setHearts] = useState(() => matchingSaved?.hearts ?? 3);
   const [elapsedSec, setElapsedSec] = useState(() => matchingSaved?.elapsedSec ?? 0);
   const [hintsUsed, setHintsUsed] = useState(() => matchingSaved?.hintsUsed ?? 0);
+  const [score, setScore] = useState(0);
+  const [foxTimestamps, setFoxTimestamps] = useState<number[]>([]);
+  const [tilePop, setTilePop] = useState<TilePopEvent | null>(null);
+  const tilePopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [halfwayBanner, setHalfwayBanner] = useState(false);
+  const halfwayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [inputMode, setInputMode] = useState<InputMode>('classic');
   const [showCoordinates, setShowCoordinates] = useState(false);
   const [focusedRegion, setFocusedRegion] = useState<number | null>(null);
@@ -209,7 +215,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const praiseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const praiseScale = useRef(new Animated.Value(0.6)).current;
   const praiseOpacity = useRef(new Animated.Value(0)).current;
-  const praiseLift = useRef(new Animated.Value(12)).current;
+  const praiseLift = useRef(new Animated.Value(8)).current;
 
   const soundOn = progress.settings.soundEnabled;
   const voiceOn = progress.settings.voiceEnabled;
@@ -218,27 +224,27 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const foxSkin = progress.settings.foxSkin;
 
   const triggerPraise = useCallback(
-    (foxesFound: number) => {
+    (foxesFound: number): PraiseCallout => {
       const callout = pickPraiseCallout(foxesFound, puzzle.size);
       setPraiseCallout(callout);
       praiseScale.setValue(0.58);
       praiseOpacity.setValue(0);
-      praiseLift.setValue(14);
+      praiseLift.setValue(8);
       Animated.parallel([
         Animated.spring(praiseScale, {
           toValue: 1,
           friction: 5,
-          tension: 180,
+          tension: 190,
           useNativeDriver: true,
         }),
         Animated.timing(praiseOpacity, {
           toValue: 1,
-          duration: 130,
+          duration: 120,
           useNativeDriver: true,
         }),
         Animated.timing(praiseLift, {
-          toValue: -14,
-          duration: 820,
+          toValue: -4,
+          duration: 780,
           useNativeDriver: true,
         }),
       ]).start();
@@ -250,11 +256,13 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           duration: 210,
           useNativeDriver: true,
         }).start(() => setPraiseCallout(null));
-      }, 760);
+      }, 820);
 
       setTimeout(() => {
         speakPraise(callout.text, voiceOn);
-      }, 150);
+      }, 140);
+
+      return callout;
     },
     [praiseLift, praiseOpacity, praiseScale, puzzle.size, voiceOn]
   );
@@ -284,6 +292,10 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     setHearts(saved?.hearts ?? 3);
     setElapsedSec(saved?.elapsedSec ?? 0);
     setHintsUsed(saved?.hintsUsed ?? 0);
+    setScore(0);
+    setFoxTimestamps([]);
+    setTilePop(null);
+    setHalfwayBanner(false);
     setFocusedRegion(null);
     setViolatedRule(null);
     setActiveHint(null);
@@ -506,7 +518,38 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         }
       }
 
-      triggerPraise(totalFoxes);
+      // Record exact timestamp for Victory "Foxes Placed" pace graph
+      setFoxTimestamps((prev) => [...prev, Math.max(1, elapsedRef.current)]);
+
+      // Incremental Meowdoku-style per-fox score pop (+1025, +1166, +1460...)
+      const scoreDelta =
+        850 + totalFoxes * 145 + Math.max(0, 180 - elapsedRef.current);
+      setScore((prev) => prev + scoreDelta);
+
+      const callout = triggerPraise(totalFoxes);
+
+      // Show floating +Score, Clear! badge, and playful emoji sticker above tile
+      setTilePop({
+        row,
+        col,
+        scoreText: `+${scoreDelta}`,
+        showClear: true,
+        sticker: callout.sticker,
+        key: callout.id,
+      });
+      if (tilePopTimerRef.current) clearTimeout(tilePopTimerRef.current);
+      tilePopTimerRef.current = setTimeout(() => setTilePop(null), 920);
+
+      // 50% Complete! milestone badge at halfway point
+      if (
+        puzzle.size >= 5 &&
+        totalFoxes === Math.ceil(puzzle.size / 2) &&
+        totalFoxes < puzzle.size
+      ) {
+        setHalfwayBanner(true);
+        if (halfwayTimerRef.current) clearTimeout(halfwayTimerRef.current);
+        halfwayTimerRef.current = setTimeout(() => setHalfwayBanner(false), 1850);
+      }
 
       if (totalFoxes === puzzle.size) {
         const allRevealed = Array.from({ length: puzzle.size }, () =>
@@ -531,7 +574,16 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         }, 650);
       }
     },
-    [autoXOn, hapticsOn, onPuzzleSolved, puzzle, revealAroundCells, soundOn]
+    [
+      autoXOn,
+      hapticsOn,
+      onPuzzleSolved,
+      onSaveSession,
+      puzzle,
+      revealAroundCells,
+      soundOn,
+      triggerPraise,
+    ]
   );
 
   const handleAttemptPlaceFox = useCallback(
@@ -663,6 +715,10 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     setHearts(3);
     setElapsedSec(0);
     setHintsUsed(0);
+    setScore(0);
+    setFoxTimestamps([]);
+    setTilePop(null);
+    setHalfwayBanner(false);
     setFocusedRegion(null);
     setViolatedRule(null);
     setActiveHint(null);
@@ -679,8 +735,6 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     Math.min(winWidth - 28, winHeight - 385, 412)
   );
 
-  // Live Score calculation (matching reference Score counter)
-  const score = foxesPlaced * 175 + (foxesPlaced > 0 ? Math.max(0, 400 - elapsedSec * 2) : 0);
   const diffMeta = DIFFICULTY_META[puzzle.difficulty];
   const challengeRate = (34 + ((puzzle.seed >>> 3) % 28) + ((puzzle.seed % 9) * 0.1)).toFixed(1);
 
@@ -883,6 +937,44 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
           {/* ATTACHED NOTCHED FOX-SILHOUETTE TRACKER TAB + MAIN BOARD */}
           <View style={styles.boardAssembly}>
+            {/* Announcer Praise Bubble & 50% Complete! Milestone — cleanly ABOVE notched tab (never covers grid!) */}
+            {praiseCallout && (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.praiseAboveTabWrap,
+                  {
+                    opacity: praiseOpacity,
+                    transform: [
+                      { translateY: praiseLift },
+                      { scale: praiseScale },
+                    ],
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.praiseBubblePill,
+                    {
+                      backgroundColor: praiseCallout.color,
+                      borderBottomColor: praiseCallout.shadowColor,
+                    },
+                  ]}
+                >
+                  <Text style={styles.praiseBubbleText}>{praiseCallout.text}</Text>
+                </View>
+              </Animated.View>
+            )}
+
+            {halfwayBanner && !praiseCallout && (
+              <View pointerEvents="none" style={styles.halfwayBadgeWrap}>
+                <View style={styles.halfwayBadge}>
+                  <FoxIcon size={18} skin={foxSkin} />
+                  <Text style={styles.halfwayBadgeText}>50% Complete!</Text>
+                </View>
+              </View>
+            )}
+
             <View
               style={[
                 styles.notchedTab,
@@ -952,6 +1044,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 activeHint={activeHint}
                 errorCell={errorCell}
                 lastPlacedFox={lastPlacedFox}
+                tilePop={tilePop}
                 isSolved={isSolved}
                 disabled={isSolved || showGameOver}
                 onStartStroke={pushSnapshot}
@@ -988,35 +1081,6 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                     Win Streak!
                   </Text>
                 </Pressable>
-              )}
-
-              {/* Juicy Spoken + Visual Praise Callout (non-blocking) */}
-              {praiseCallout && (
-                <Animated.View
-                  pointerEvents="none"
-                  style={[
-                    styles.praiseFloatWrap,
-                    {
-                      opacity: praiseOpacity,
-                      transform: [
-                        { translateY: praiseLift },
-                        { scale: praiseScale },
-                      ],
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.praisePill,
-                      {
-                        backgroundColor: praiseCallout.color,
-                        borderBottomColor: praiseCallout.shadowColor,
-                      },
-                    ]}
-                  >
-                    <Text style={styles.praiseText}>✨ {praiseCallout.text} ✨</Text>
-                  </View>
-                </Animated.View>
               )}
             </View>
           </View>
@@ -1193,6 +1257,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         visible={showVictory}
         puzzle={puzzle}
         elapsedSec={elapsedSec}
+        score={score}
+        foxTimestamps={foxTimestamps}
         heartsRemaining={hearts}
         dailyStreak={progress.dailyStreak}
         hintsUsed={hintsUsed}
@@ -1440,32 +1506,61 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '900',
   },
-  praiseFloatWrap: {
+  praiseAboveTabWrap: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: '34%',
+    top: -34,
     alignItems: 'center',
-    zIndex: 14,
+    zIndex: 20,
   },
-  praisePill: {
-    paddingHorizontal: 22,
-    paddingVertical: 9,
+  praiseBubblePill: {
+    paddingHorizontal: 18,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 2.5,
     borderColor: '#FFFFFF',
     borderBottomWidth: 4,
     shadowColor: '#1E1410',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.28,
-    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
     elevation: 8,
   },
-  praiseText: {
+  praiseBubbleText: {
     color: '#FFFFFF',
-    fontSize: 21,
+    fontSize: 18,
     fontWeight: '900',
     letterSpacing: 0.5,
+  },
+  halfwayBadgeWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: -30,
+    alignItems: 'center',
+    zIndex: 19,
+  },
+  halfwayBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+    borderWidth: 1.5,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 3,
+    shadowColor: '#92400E',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  halfwayBadgeText: {
+    color: '#B45309',
+    fontSize: 12,
+    fontWeight: '900',
   },
   subPillsRow: {
     flexDirection: 'row',

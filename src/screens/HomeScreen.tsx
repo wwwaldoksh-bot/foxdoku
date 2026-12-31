@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SanctuaryTab } from '../components/DailyCalendarModal';
 import {
@@ -84,6 +84,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [foxHappy, setFoxHappy] = useState(false);
   const [fedBonus, setFedBonus] = useState(0);
   const [countdown, setCountdown] = useState(getCountdownToMidnight);
+  const idleBreath = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(idleBreath, {
+          toValue: 1,
+          duration: 1850,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(idleBreath, {
+          toValue: 0,
+          duration: 1850,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [idleBreath]);
+
+  const mascotIdleY = idleBreath.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -4],
+  });
+  const mascotIdleRotate = idleBreath.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['-1.4deg', '1.4deg', '-1.4deg'],
+  });
 
   useEffect(() => {
     const id = setInterval(() => setCountdown(getCountdownToMidnight()), 1000);
@@ -209,7 +240,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               onPress={handleFeedOrPetFox}
               accessibilityLabel="Pet or feed the Fox"
             >
-              <FoxFullBodyIcon size={136} skin={foxSkin} happy={foxHappy} />
+              <Animated.View
+                style={{
+                  transform: [
+                    { translateY: mascotIdleY },
+                    { rotate: mascotIdleRotate },
+                  ],
+                }}
+              >
+                <FoxFullBodyIcon size={136} skin={foxSkin} happy={foxHappy} />
+              </Animated.View>
             </Pressable>
 
             <View style={styles.rightSideCol}>

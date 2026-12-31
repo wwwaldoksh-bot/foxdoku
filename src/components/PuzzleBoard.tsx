@@ -41,14 +41,13 @@ type BoardCellProps = {
   mark: CellMark;
   bgColor: string;
   foxSkin: FoxSkinId;
-  blinking: boolean;
+  eyeExpr: 'open' | 'blink' | 'wink';
   patternSymbol: string | null;
   isDimmed: boolean;
   isFocused: boolean;
   isCrosshair: boolean;
   isMysteryHidden: boolean;
   isError: boolean;
-  isJustPlaced: boolean;
   isHintTarget: boolean;
   isHintContext: boolean;
   isSolved: boolean;
@@ -63,25 +62,26 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
     mark,
     bgColor,
     foxSkin,
-    blinking,
+    eyeExpr,
     patternSymbol,
     isDimmed,
     isFocused,
     isCrosshair,
     isMysteryHidden,
     isError,
-    isJustPlaced,
     isHintTarget,
     isHintContext,
     isSolved,
     errorFlashColor,
     mysteryBgColor,
   }) => {
-    const scaleAnim = useRef(new Animated.Value(mark === 'fox' ? 1 : 0.7)).current;
+    const scaleAnim = useRef(new Animated.Value(1)).current;
+    const wasFoxRef = useRef(mark === 'fox');
     const shakeAnim = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
-      if (mark === 'fox') {
+      // Animate entrance ONCE when transitioning into a fox; stay rock-solid afterwards
+      if (mark === 'fox' && !wasFoxRef.current) {
         scaleAnim.setValue(0.32);
         Animated.spring(scaleAnim, {
           toValue: 1,
@@ -89,8 +89,11 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
           tension: 190,
           useNativeDriver: true,
         }).start();
+      } else if (mark !== 'fox') {
+        scaleAnim.setValue(1);
       }
-    }, [mark, isJustPlaced, scaleAnim]);
+      wasFoxRef.current = mark === 'fox';
+    }, [mark, scaleAnim]);
 
     useEffect(() => {
       if (isError) {
@@ -184,7 +187,7 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
           <TileXMark size={xSize} manual={mark === 'x'} />
         )}
 
-        {/* Living Blinking Fox Piece */}
+        {/* Stationary Fox Piece — only its eyes naturally blink or wink! */}
         {mark === 'fox' && (
           <Animated.View
             style={[
@@ -197,7 +200,8 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
               size={foxSize}
               skin={foxSkin}
               golden={isSolved}
-              blinking={blinking && !isSolved}
+              blinking={eyeExpr === 'blink' && !isSolved}
+              winking={eyeExpr === 'wink' && !isSolved}
             />
           </Animated.View>
         )}
@@ -222,7 +226,6 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
   showCoordinates,
   activeHint,
   errorCell,
-  lastPlacedFox,
   isSolved,
   disabled,
   onStartStroke,
@@ -244,19 +247,29 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
     setActiveCell(null);
   }, [puzzle.id, isSolved]);
 
-  // Subtle living idle blink cycle (one random row blinks for 160ms every ~2.9s)
-  const [blinkRow, setBlinkRow] = useState<number>(-1);
+  // Subtle eye-only blink / playful wink cycle while the fox body stays 100% still
+  const [eyeEvent, setEyeEvent] = useState<{
+    row: number;
+    kind: 'blink' | 'wink';
+  } | null>(null);
   useEffect(() => {
-    if (isSolved) return;
-    let blinkTimeout: ReturnType<typeof setTimeout> | null = null;
+    if (isSolved) {
+      setEyeEvent(null);
+      return;
+    }
+    let resetTimeout: ReturnType<typeof setTimeout> | null = null;
     const interval = setInterval(() => {
       const r = Math.floor(Math.random() * n);
-      setBlinkRow(r);
-      blinkTimeout = setTimeout(() => setBlinkRow(-1), 170);
-    }, 2900);
+      const kind: 'blink' | 'wink' = Math.random() < 0.38 ? 'wink' : 'blink';
+      setEyeEvent({ row: r, kind });
+      resetTimeout = setTimeout(
+        () => setEyeEvent(null),
+        kind === 'wink' ? 460 : 170
+      );
+    }, 3100);
     return () => {
       clearInterval(interval);
-      if (blinkTimeout) clearTimeout(blinkTimeout);
+      if (resetTimeout) clearTimeout(resetTimeout);
     };
   }, [n, isSolved]);
 
@@ -556,10 +569,6 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
                   errorCell !== null &&
                   errorCell.row === r &&
                   errorCell.col === c;
-                const isJustPlaced =
-                  lastPlacedFox !== null &&
-                  lastPlacedFox.row === r &&
-                  lastPlacedFox.col === c;
                 const isDimmed =
                   focusedRegion !== null && (isHidden || reg !== focusedRegion);
                 const isFocused =
@@ -578,7 +587,7 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
                     mark={board[r][c]}
                     bgColor={theme.tiles[reg % theme.tiles.length]}
                     foxSkin={foxSkin}
-                    blinking={blinkRow === r}
+                    eyeExpr={eyeEvent?.row === r ? eyeEvent.kind : 'open'}
                     patternSymbol={
                       colorBlindMode
                         ? COLOR_BLIND_SYMBOLS[reg % COLOR_BLIND_SYMBOLS.length]
@@ -589,7 +598,6 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
                     isCrosshair={isCrosshair}
                     isMysteryHidden={isHidden}
                     isError={isError}
-                    isJustPlaced={isJustPlaced}
                     isHintTarget={hintTargetSet.has(key)}
                     isHintContext={hintContextSet.has(key)}
                     isSolved={isSolved}

@@ -2,7 +2,6 @@ import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppTheme, FoxSkinId } from '../theme/themes';
 import { InputMode } from './PuzzleBoard';
-import { FoxIcon } from './Icons';
 
 type SettingsModalProps = {
   visible: boolean;
@@ -29,7 +28,6 @@ type SettingsModalProps = {
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   visible,
   theme,
-  foxSkin,
   soundEnabled,
   musicEnabled,
   autoX,
@@ -47,134 +45,129 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onRestart,
   onClose,
 }) => {
-  const renderToggle = (on: boolean) => (
+  const renderOnOffPill = (active: boolean) => (
     <View
       style={[
-        styles.toggle,
-        { backgroundColor: on ? theme.greenAccent : '#CFC3B8' },
+        styles.miniSwitch,
+        { backgroundColor: active ? theme.greenAccent : '#D5C7BC' },
       ]}
     >
-      <View style={[styles.knob, on && styles.knobOn]} />
+      {active && <Text style={styles.miniSwitchLabel}>ON</Text>}
+      <View style={styles.miniThumb} />
+      {!active && <Text style={styles.miniSwitchLabelOff}>OFF</Text>}
     </View>
+  );
+
+  const renderTileCard = (
+    emoji: string,
+    label: string,
+    active: boolean,
+    onPress: () => void
+  ) => (
+    <Pressable
+      style={({ pressed }) => [
+        styles.iconTile,
+        {
+          backgroundColor: theme.surface,
+          borderColor: theme.border,
+        },
+        pressed && styles.pressed,
+      ]}
+      onPress={onPress}
+      accessibilityLabel={label}
+    >
+      <Text style={styles.iconTileEmoji}>{emoji}</Text>
+      {renderOnOffPill(active)}
+    </Pressable>
+  );
+
+  const renderRowSwitch = (
+    title: string,
+    subtitle: string,
+    active: boolean,
+    onPress: () => void
+  ) => (
+    <Pressable
+      style={({ pressed }) => [
+        styles.pillRow,
+        {
+          backgroundColor: theme.surface,
+          borderColor: theme.border,
+        },
+        pressed && styles.pressed,
+      ]}
+      onPress={onPress}
+    >
+      <View style={styles.pillRowText}>
+        <Text style={[styles.pillRowTitle, { color: theme.ink }]}>{title}</Text>
+        <Text style={[styles.pillRowSub, { color: theme.inkMuted }]}>{subtitle}</Text>
+      </View>
+      {renderOnOffPill(active)}
+    </Pressable>
   );
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={[styles.card, { backgroundColor: theme.surface }]}>
-          <View style={styles.header}>
-            <FoxIcon size={34} skin={foxSkin} />
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable
+          style={[styles.card, { backgroundColor: theme.surface }]}
+          onPress={(e) => e.stopPropagation()}
+        >
+          {/* Warm cream header band matching Meowdoku Settings */}
+          <View style={[styles.headerBand, { backgroundColor: theme.bg }]}>
+            <View style={{ width: 32 }} />
             <Text style={[styles.title, { color: theme.ink }]}>Settings</Text>
             <Pressable
-              style={[styles.closeCircle, { backgroundColor: theme.bg }]}
+              style={styles.closeBtn}
               onPress={onClose}
+              accessibilityLabel="Close Settings"
             >
               <Text style={[styles.closeText, { color: theme.inkSoft }]}>✕</Text>
             </Pressable>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll}>
-            <View style={styles.list}>
-              <Pressable
-                style={[styles.row, { backgroundColor: theme.bg }]}
-                onPress={onToggleSound}
-              >
-                <View style={styles.rowText}>
-                  <Text style={[styles.rowTitle, { color: theme.ink }]}>
-                    Fox Voices & SFX
-                  </Text>
-                  <Text style={[styles.rowSub, { color: theme.inkMuted }]}>
-                    Playful fox yips, giggles & clicks
-                  </Text>
-                </View>
-                {renderToggle(soundEnabled)}
-              </Pressable>
-
-              <Pressable
-                style={[styles.row, { backgroundColor: theme.bg }]}
-                onPress={onToggleMusic}
-              >
-                <View style={styles.rowText}>
-                  <Text style={[styles.rowTitle, { color: theme.ink }]}>
-                    Zen Koto Music
-                  </Text>
-                  <Text style={[styles.rowSub, { color: theme.inkMuted }]}>
-                    Soft ambient Japanese melody
-                  </Text>
-                </View>
-                {renderToggle(musicEnabled)}
-              </Pressable>
-
-              <Pressable
-                style={[styles.row, { backgroundColor: theme.bg }]}
-                onPress={onToggleCrosshair}
-              >
-                <View style={styles.rowText}>
-                  <Text style={[styles.rowTitle, { color: theme.ink }]}>
-                    Row & Column Focus
-                  </Text>
-                  <Text style={[styles.rowSub, { color: theme.inkMuted }]}>
-                    Softly highlights tapped row & col (no auto-X)
-                  </Text>
-                </View>
-                {renderToggle(crosshairHighlight)}
-              </Pressable>
-
-              <Pressable
-                style={[styles.row, { backgroundColor: theme.bg }]}
-                onPress={onToggleAutoX}
-              >
-                <View style={styles.rowText}>
-                  <Text style={[styles.rowTitle, { color: theme.ink }]}>
-                    Auto-X Assist
-                  </Text>
-                  <Text style={[styles.rowSub, { color: theme.inkMuted }]}>
-                    Optional: auto-mark X around placed foxes
-                  </Text>
-                </View>
-                {renderToggle(autoX)}
-              </Pressable>
-
-              <Pressable
-                style={[styles.row, { backgroundColor: theme.bg }]}
-                onPress={onToggleColorBlind}
-              >
-                <View style={styles.rowText}>
-                  <Text style={[styles.rowTitle, { color: theme.ink }]}>
-                    Color-Blind Symbols
-                  </Text>
-                  <Text style={[styles.rowSub, { color: theme.inkMuted }]}>
-                    Distinct shape markers per color
-                  </Text>
-                </View>
-                {renderToggle(colorBlindMode)}
-              </Pressable>
-
-              {inputMode !== undefined && onToggleInputMode && (
-                <Pressable
-                  style={[styles.row, { backgroundColor: theme.bg }]}
-                  onPress={onToggleInputMode}
-                >
-                  <View style={styles.rowText}>
-                    <Text style={[styles.rowTitle, { color: theme.ink }]}>
-                      1-Tap Fox Placement
-                    </Text>
-                    <Text style={[styles.rowSub, { color: theme.inkMuted }]}>
-                      {inputMode === 'fox'
-                        ? 'Single tap places a Fox directly'
-                        : 'Classic: Tap X, Double-tap Fox'}
-                    </Text>
-                  </View>
-                  {renderToggle(inputMode === 'fox')}
-                </Pressable>
-              )}
+          <ScrollView
+            contentContainerStyle={styles.body}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* 4-Card Icon Toggle Row (Music, SFX, Crosshair Focus, Pattern Mode) */}
+            <View style={styles.iconRow}>
+              {renderTileCard('🎵', 'Zen Music', musicEnabled, onToggleMusic)}
+              {renderTileCard('🔊', 'Fox SFX', soundEnabled, onToggleSound)}
+              {renderTileCard('✨', 'Focus', crosshairHighlight, onToggleCrosshair)}
+              {renderTileCard('🧩', 'Patterns', colorBlindMode, onToggleColorBlind)}
             </View>
 
-            <View style={styles.actions}>
+            <View style={styles.rowsStack}>
+              {renderRowSwitch(
+                'Pattern Mode',
+                'Distinct shapes (● ▲ ■ ★) on every color',
+                colorBlindMode,
+                onToggleColorBlind
+              )}
+              {renderRowSwitch(
+                'Auto-X Assist',
+                'Optional: auto-cross around placed foxes',
+                autoX,
+                onToggleAutoX
+              )}
+              {onToggleInputMode && inputMode !== undefined &&
+                renderRowSwitch(
+                  '1-Tap Fox Mode',
+                  inputMode === 'fox'
+                    ? 'Single tap places Fox'
+                    : 'Classic: Tap X, Double-tap Fox',
+                  inputMode === 'fox',
+                  onToggleInputMode
+                )}
+            </View>
+
+            {/* Reference Outline Pill + Glossy Orange Action Pill */}
+            <View style={styles.actionsStack}>
               <Pressable
                 style={({ pressed }) => [
-                  styles.secondaryBtn,
-                  { backgroundColor: theme.bg },
+                  styles.outlinePillBtn,
+                  { borderColor: theme.foxOrange, backgroundColor: theme.surface },
                   pressed && styles.pressed,
                 ]}
                 onPress={() => {
@@ -182,15 +175,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onOpenThemes();
                 }}
               >
-                <Text style={[styles.secondaryBtnText, { color: theme.ink }]}>
+                <Text style={[styles.outlinePillText, { color: theme.foxOrange }]}>
                   🎨 Themes & Fox Skins
                 </Text>
               </Pressable>
 
               <Pressable
                 style={({ pressed }) => [
-                  styles.secondaryBtn,
-                  { backgroundColor: theme.bg },
+                  styles.outlinePillBtn,
+                  { borderColor: theme.border, backgroundColor: theme.bg },
                   pressed && styles.pressed,
                 ]}
                 onPress={() => {
@@ -198,7 +191,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onOpenHowToPlay();
                 }}
               >
-                <Text style={[styles.secondaryBtnText, { color: theme.ink }]}>
+                <Text style={[styles.outlinePillText, { color: theme.ink }]}>
                   How to Play
                 </Text>
               </Pressable>
@@ -206,8 +199,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {onRestart && (
                 <Pressable
                   style={({ pressed }) => [
-                    styles.secondaryBtn,
-                    { backgroundColor: theme.heartRedSoft },
+                    styles.primaryOrangePill,
+                    { backgroundColor: theme.foxOrange },
                     pressed && styles.pressed,
                   ]}
                   onPress={() => {
@@ -215,20 +208,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onRestart();
                   }}
                 >
-                  <Text
-                    style={[
-                      styles.secondaryBtnText,
-                      { color: theme.heartRed },
-                    ]}
-                  >
-                    Restart Level
-                  </Text>
+                  <Text style={styles.primaryOrangeText}>Restart</Text>
                 </Pressable>
               )}
             </View>
           </ScrollView>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 };
@@ -236,102 +222,148 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(30, 20, 16, 0.5)',
-    justifyContent: 'center',
+    backgroundColor: 'rgba(34, 22, 16, 0.56)',
     alignItems: 'center',
+    justifyContent: 'center',
     padding: 20,
   },
   card: {
     width: '100%',
-    maxWidth: 380,
+    maxWidth: 368,
     maxHeight: '88%',
     borderRadius: 28,
-    padding: 20,
-    shadowColor: '#2B211C',
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.22,
-    shadowRadius: 26,
+    overflow: 'hidden',
+    shadowColor: '#1E1410',
+    shadowOffset: { width: 0, height: 18 },
+    shadowOpacity: 0.28,
+    shadowRadius: 30,
     elevation: 10,
   },
-  header: {
+  headerBand: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 14,
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 15,
   },
   title: {
-    flex: 1,
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '900',
   },
-  closeCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  closeBtn: {
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeText: {
-    fontSize: 13,
+    fontSize: 20,
     fontWeight: '800',
   },
-  scroll: {
-    flexGrow: 0,
+  body: {
+    padding: 18,
+    gap: 14,
   },
-  list: {
+  iconRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  iconTile: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    gap: 8,
+  },
+  iconTileEmoji: {
+    fontSize: 24,
+  },
+  miniSwitch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: 52,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 4,
+  },
+  miniSwitchLabel: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '900',
+    marginLeft: 2,
+  },
+  miniSwitchLabelOff: {
+    color: '#FFFFFF',
+    fontSize: 9.5,
+    fontWeight: '900',
+    marginRight: 2,
+  },
+  miniThumb: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+  },
+  rowsStack: {
     gap: 9,
-    marginBottom: 14,
   },
-  row: {
+  pillRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderRadius: 16,
+    borderWidth: 1.5,
+    paddingHorizontal: 14,
     paddingVertical: 11,
-    paddingHorizontal: 13,
+    gap: 10,
   },
-  rowText: {
+  pillRowText: {
     flex: 1,
-    paddingRight: 10,
   },
-  rowTitle: {
-    fontSize: 14,
+  pillRowTitle: {
+    fontSize: 14.5,
     fontWeight: '800',
   },
-  rowSub: {
-    fontSize: 11.5,
+  pillRowSub: {
+    fontSize: 11,
     marginTop: 1,
+    fontWeight: '600',
   },
-  toggle: {
-    width: 46,
-    height: 26,
-    borderRadius: 13,
-    padding: 3,
-    justifyContent: 'center',
+  actionsStack: {
+    gap: 10,
+    marginTop: 4,
   },
-  knob: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-  },
-  knobOn: {
-    alignSelf: 'flex-end',
-  },
-  actions: {
-    gap: 8,
-    paddingBottom: 2,
-  },
-  secondaryBtn: {
-    paddingVertical: 12.5,
-    borderRadius: 16,
+  outlinePillBtn: {
+    borderRadius: 999,
+    borderWidth: 1.8,
+    paddingVertical: 13,
     alignItems: 'center',
   },
-  secondaryBtnText: {
-    fontSize: 14,
+  outlinePillText: {
+    fontSize: 16,
     fontWeight: '800',
+  },
+  primaryOrangePill: {
+    borderRadius: 999,
+    paddingVertical: 14,
+    alignItems: 'center',
+    shadowColor: '#F49422',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  primaryOrangeText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '900',
   },
   pressed: {
     opacity: 0.85,
+    transform: [{ scale: 0.98 }],
   },
 });

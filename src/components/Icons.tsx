@@ -145,62 +145,384 @@ export const FoxIcon: React.FC<{
 };
 
 /**
- * Iconic FOXDOKU Logo Wordmark adapting cleanly to Light and Dark themes.
+ * Iconic stacked 2-line FOXDOKU Wordmark matching Meowdoku's playful stacked logo:
+ * Top line: F [Periwinkle Fox-Ear O] X
+ * Bottom line: D [Orange Fox-Tail O] K U
  */
 export const FoxdokuLogo: React.FC<{ width?: number; dark?: boolean }> = ({
-  width = 250,
+  width = 210,
   dark = false,
 }) => {
-  const height = Math.round(width * 0.25);
-  const letterFill = dark ? '#F7EFE7' : '#5C3019';
-  const strokeCol = dark ? '#F7EFE7' : '#5C3019';
-  const headFill = dark ? '#2A2E44' : '#FFFFFF';
+  const height = Math.round(width * 0.56);
+  const brown = dark ? '#F7EFE7' : '#805239';
+  const blueEar = '#8EA2EE';
+  const orangeO = '#F49422';
 
   return (
-    <Svg width={width} height={height} viewBox="0 0 320 80">
-      <SvgText x="14" y="57" fontSize="50" fontWeight="900" fill={letterFill} fontFamily="System">
+    <Svg width={width} height={height} viewBox="0 0 240 134">
+      {/* TOP LINE: F  O(fox-ears)  X */}
+      <SvgText
+        x="42"
+        y="56"
+        fontSize="50"
+        fontWeight="900"
+        fill={brown}
+        fontFamily="System"
+      >
         F
       </SvgText>
 
+      {/* Stylized Fox-Ear 'O' ring (periwinkle blue) */}
       <Path
-        d="M57 22 L54 11 C53.8 9.2 55.8 8.3 57.2 9.4 L66 17 C69 16 75 16 78 17 L86.8 9.4 C88.2 8.3 90.2 9.2 90 11 L87 22 C91 27 93 33 93 40 C93 52 84 60 72 60 C60 60 51 52 51 40 C51 33 53 27 57 22 Z"
-        fill={headFill}
-        stroke={strokeCol}
-        strokeWidth="4.2"
-        strokeLinejoin="round"
+        d="M95 27 L91 12 C90.6 9.5 93.4 8 95.5 9.6 L106 18 C110 16.8 117 16.8 121 18 L131.5 9.6 C133.6 8 136.4 9.5 136 12 L132 27 C135.8 31.8 137.5 37.5 137.5 43.2 C137.5 52.8 130.5 58 123 58 C119.5 58 117.2 55.2 118.4 52.4 C121.6 49.5 123.6 46 123.6 41.5 C123.6 34.8 119.3 30 113.5 30 C107.7 30 103.4 34.8 103.4 41.5 C103.4 46 105.4 49.5 108.6 52.4 C109.8 55.2 107.5 58 104 58 C96.5 58 89.5 52.8 89.5 43.2 C89.5 37.5 91.2 31.8 95 27 Z"
+        fill={blueEar}
       />
-      <Circle cx="72" cy="40" r="10.5" fill="#F07138" />
 
-      <SvgText x="99" y="57" fontSize="50" fontWeight="900" fill={letterFill} fontFamily="System">
-        XD
+      <SvgText
+        x="146"
+        y="56"
+        fontSize="50"
+        fontWeight="900"
+        fill={brown}
+        fontFamily="System"
+      >
+        X
       </SvgText>
 
-      <Path
-        d="M200 57 C204 69 219 74 231 66 C236 63 238 58 235 54 C232 51 227 53 223 56 C218 60 211 60 208 55 Z"
-        fill="#F07138"
-        stroke={strokeCol}
-        strokeWidth="2.8"
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M230 65 C235 62 237 58 235 54 C232.5 52 229 53 226.5 55.5 Z"
-        fill="#FFFFFF"
-      />
-      <Path
-        d="M182 22 L179 11 C178.8 9.2 180.8 8.3 182.2 9.4 L191 17 C194 16 200 16 203 17 L211.8 9.4 C213.2 8.3 215.2 9.2 215 11 L212 22 C216 27 218 33 218 40 C218 52 209 60 197 60 C185 60 176 52 176 40 C176 33 178 27 182 22 Z"
-        fill={headFill}
-        stroke={strokeCol}
-        strokeWidth="4.2"
-        strokeLinejoin="round"
-      />
-      <Circle cx="197" cy="40" r="10.5" fill="#FBC41E" />
+      {/* BOTTOM LINE: D  O(orange)  K  U + curling fox tail */}
+      <SvgText
+        x="16"
+        y="108"
+        fontSize="50"
+        fontWeight="900"
+        fill={brown}
+        fontFamily="System"
+      >
+        D
+      </SvgText>
 
-      <SvgText x="225" y="57" fontSize="50" fontWeight="900" fill={letterFill} fontFamily="System">
+      {/* Warm tangerine open 'O' */}
+      <Path
+        d="M84 68 C97 68 106.5 77 106.5 89.5 C106.5 99.5 100 107.5 91 109.8 C88 110.5 85.4 108 86.2 105.2 C89.4 102.5 92.2 97.6 92.2 90.2 C92.2 82.8 88.6 78.8 84 78.8 C79.4 78.8 75.8 82.8 75.8 90.2 C75.8 97.6 78.6 102.5 81.8 105.2 C82.6 108 80 110.5 77 109.8 C68 107.5 61.5 99.5 61.5 89.5 C61.5 77 71 68 84 68 Z"
+        fill={orangeO}
+      />
+
+      {/* Curled bushy fox tail sweeping below O-K */}
+      <Path
+        d="M119 102 C118 119 104 128 89 124 C84.5 122.8 83 118.2 85.5 115.2 C88 112.5 92.5 114.2 96.5 115.4 C103.5 117.4 108.5 113 109.5 105 Z"
+        fill={brown}
+      />
+      {/* White fox tail tip stripes */}
+      <Path
+        d="M90 124.2 C85.5 123 83.4 118.5 85.5 115.2 C88 112.8 91.5 114 93.8 115.2 L91.8 124.4 Z"
+        fill={orangeO}
+      />
+      <Circle cx="86.8" cy="118.8" r="3.4" fill="#FFFFFF" />
+
+      <SvgText
+        x="113"
+        y="108"
+        fontSize="50"
+        fontWeight="900"
+        fill={brown}
+        fontFamily="System"
+      >
         KU
       </SvgText>
     </Svg>
   );
 };
+
+/**
+ * Adorable standing full-body Chibi Fox mascot for the Home Screen
+ * (matching Meowdoku's center full-body pet companion).
+ */
+export const FoxFullBodyIcon: React.FC<{
+  size?: number;
+  skin?: FoxSkinId;
+  happy?: boolean;
+}> = ({ size = 148, skin = 'red', happy = false }) => {
+  const spec = getFoxSkin(skin);
+  const gBody = `fbody_${spec.id}`;
+  const gCream = `fcream_${spec.id}`;
+  const height = Math.round(size * 1.18);
+
+  return (
+    <Svg width={size} height={height} viewBox="0 0 120 142">
+      <Defs>
+        <LinearGradient id={gBody} x1="0.2" y1="0" x2="0.8" y2="1">
+          <Stop offset="0" stopColor={spec.furTop} />
+          <Stop offset="1" stopColor={spec.furBot} />
+        </LinearGradient>
+        <RadialGradient id={gCream} cx="50%" cy="40%" r="60%">
+          <Stop offset="0" stopColor={spec.creamTop} />
+          <Stop offset="1" stopColor={spec.creamBot} />
+        </RadialGradient>
+      </Defs>
+
+      {/* Soft ground shadow */}
+      <Ellipse cx="60" cy="133" rx="34" ry="7" fill="rgba(110, 72, 59, 0.14)" />
+
+      {/* Bushy Fox Tail curling out to the left */}
+      <Path
+        d="M42 112 C22 118 10 107 13 94 C15.5 84 26 83 34 91 C38 95 41 102 45 106 Z"
+        fill={`url(#${gBody})`}
+      />
+      <Path
+        d="M20 90 C14 91 11.5 96 13 102 C15 107 20 110 25 109 C24 102 24 95 20 90 Z"
+        fill="#FFFFFF"
+      />
+
+      {/* Torso */}
+      <Path
+        d="M36 92 C36 74 46 66 60 66 C74 66 84 74 84 92 C84 114 75 126 60 126 C45 126 36 114 36 92 Z"
+        fill={`url(#${gBody})`}
+      />
+      {/* Soft cream belly oval */}
+      <Ellipse cx="60" cy="100" rx="15" ry="20" fill={`url(#${gCream})`} />
+
+      {/* Little side arms */}
+      <Ellipse cx="37" cy="95" rx="7" ry="13" rotation="12" origin="37, 95" fill={`url(#${gBody})`} />
+      <Ellipse cx="83" cy="95" rx="7" ry="13" rotation="-12" origin="83, 95" fill={`url(#${gBody})`} />
+      <Ellipse cx="35.5" cy="105" rx="5.5" ry="4.5" fill={spec.creamTop} />
+      <Ellipse cx="84.5" cy="105" rx="5.5" ry="4.5" fill={spec.creamTop} />
+
+      {/* Cute little standing feet */}
+      <Ellipse cx="49" cy="126" rx="10" ry="6.5" fill={spec.earTip} />
+      <Ellipse cx="71" cy="126" rx="10" ry="6.5" fill={spec.earTip} />
+      <Ellipse cx="49" cy="127" rx="8.5" ry="4.8" fill="#FFFFFF" />
+      <Ellipse cx="71" cy="127" rx="8.5" ry="4.8" fill="#FFFFFF" />
+
+      {/* Left Ear */}
+      <Path d="M29 44 L25 13 C24.6 9 29.2 6.8 32.5 9.2 L52 24 Z" fill={spec.furTop} />
+      <Path d="M27.2 23 L25 13 C24.8 9.6 29 7.4 32 9.4 L38.5 14.5 Z" fill={spec.earTip} />
+      <Path d="M33.5 34 L32 19.5 L44.5 28 Z" fill={spec.innerEar} />
+
+      {/* Right Ear */}
+      <Path d="M91 44 L95 13 C95.4 9 90.8 6.8 87.5 9.2 L68 24 Z" fill={spec.furTop} />
+      <Path d="M92.8 23 L95 13 C95.2 9.6 91 7.4 88 9.4 L81.5 14.5 Z" fill={spec.earTip} />
+      <Path d="M86.5 34 L88 19.5 L75.5 28 Z" fill={spec.innerEar} />
+
+      {/* Chubby Head */}
+      <Path
+        d="M23 51 C23 30 39 20 60 20 C81 20 97 30 97 51 C97 69 80 81 60 81 C40 81 23 69 23 51 Z"
+        fill={`url(#${gBody})`}
+      />
+      <Ellipse cx="60" cy="28" rx="17" ry="5" fill="rgba(255,255,255,0.22)" />
+
+      {/* Fluffy cream cheeks */}
+      <Path
+        d="M24 52 C31 47 42 50 50.5 59 C54.5 63.5 57.2 66 60 66 C62.8 66 65.5 63.5 69.5 59 C78 50 89 47 96 52 C94.8 69 78.8 81 60 81 C41.2 81 25.2 69 24 52 Z"
+        fill={`url(#${gCream})`}
+      />
+
+      {/* Eyes */}
+      {happy ? (
+        <>
+          <Path d="M39 50 Q45 43 51 50" stroke="#3B2216" strokeWidth="3.6" strokeLinecap="round" fill="none" />
+          <Path d="M69 50 Q75 43 81 50" stroke="#3B2216" strokeWidth="3.6" strokeLinecap="round" fill="none" />
+        </>
+      ) : (
+        <>
+          <Circle cx="45" cy="49" r="6.4" fill="#3B2216" />
+          <Circle cx="47.2" cy="46.4" r="2.3" fill="#FFFFFF" />
+          <Circle cx="42.8" cy="51.4" r="1.1" fill="rgba(255,255,255,0.65)" />
+          <Circle cx="75" cy="49" r="6.4" fill="#3B2216" />
+          <Circle cx="77.2" cy="46.4" r="2.3" fill="#FFFFFF" />
+          <Circle cx="72.8" cy="51.4" r="1.1" fill="rgba(255,255,255,0.65)" />
+        </>
+      )}
+
+      {/* Rosy cheeks */}
+      <Ellipse cx="35" cy="59" rx="6" ry="3.3" fill={spec.cheek} opacity={0.58} />
+      <Ellipse cx="85" cy="59" rx="6" ry="3.3" fill={spec.cheek} opacity={0.58} />
+
+      {/* Cute nose & smile */}
+      <Ellipse cx="60" cy="61.5" rx="4.6" ry="3.2" fill="#47291A" />
+      <Ellipse cx="58.8" cy="60.4" rx="1.4" ry="0.9" fill="rgba(255,255,255,0.5)" />
+      <Path
+        d="M53.5 67.5 Q56.8 71.2 60 68 Q63.2 71.2 66.5 67.5"
+        stroke="#47291A"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </Svg>
+  );
+};
+
+/**
+ * Solid colored Fox-Head silhouette for the notched tracker tab fused to top of the board
+ * (matching Meowdoku's colored cat-head silhouettes above the puzzle board).
+ */
+export const FoxSilhouetteIcon: React.FC<{
+  size?: number;
+  color: string;
+}> = ({ size = 24, color }) => (
+  <Svg width={size} height={size} viewBox="0 0 32 32">
+    <Path
+      d="M6.2 14 L5 4.8 C4.9 3.4 6.5 2.7 7.6 3.6 L13.6 8.5 C15 8.1 17 8.1 18.4 8.5 L24.4 3.6 C25.5 2.7 27.1 3.4 27 4.8 L25.8 14 C27.2 16 28 18.4 28 20.5 C28 25.8 22.8 29 16 29 C9.2 29 4 25.8 4 20.5 C4 18.4 4.8 16 6.2 14 Z"
+      fill={color}
+    />
+  </Svg>
+);
+
+/**
+ * Golden Acorn/Berry Treat life icon (Foxdoku's equivalent of Meowdoku's 3 golden fish crackers).
+ */
+export const TreatLifeIcon: React.FC<{
+  size?: number;
+  filled?: boolean;
+}> = ({ size = 24, filled = true }) => (
+  <Svg width={size} height={size} viewBox="0 0 28 28">
+    <Defs>
+      <LinearGradient id="treatGold" x1="0.2" y1="0" x2="0.8" y2="1">
+        <Stop offset="0" stopColor="#FFD25A" />
+        <Stop offset="1" stopColor="#ED941A" />
+      </LinearGradient>
+    </Defs>
+    {/* Stem */}
+    <Path
+      d="M14 4.5 C14.5 2.5 16.5 2.5 17 3.8"
+      stroke={filled ? '#9C5C24' : '#CFC2B8'}
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      fill="none"
+    />
+    {/* Acorn cap */}
+    <Path
+      d="M6.5 11.5 C6.5 7.5 10 5.5 14 5.5 C18 5.5 21.5 7.5 21.5 11.5 C21.5 12.6 20.7 13.2 19.6 13.2 H8.4 C7.3 13.2 6.5 12.6 6.5 11.5 Z"
+      fill={filled ? '#C97222' : '#DDD2C9'}
+    />
+    {/* Glossy golden nut body */}
+    <Path
+      d="M8 13 H20 C20 19.5 17 24 14 25 C11 24 8 19.5 8 13 Z"
+      fill={filled ? 'url(#treatGold)' : '#EAE0D8'}
+    />
+    {filled && (
+      <Ellipse
+        cx="11.5"
+        cy="17"
+        rx="1.6"
+        ry="3"
+        rotation="-12"
+        origin="11.5, 17"
+        fill="rgba(255,255,255,0.52)"
+      />
+    )}
+  </Svg>
+);
+
+/**
+ * Tiny 3x3 Visual Rule Diagrams matching Meowdoku's 3-column rules strip!
+ */
+export const RuleMiniDiagram: React.FC<{
+  kind: 'color' | 'line' | 'touch';
+  size?: number;
+}> = ({ kind, size = 34 }) => {
+  const cells = [0, 1, 2];
+  const colorMap = [
+    ['#E89B3C', '#E89B3C', '#E89B3C'],
+    ['#E89B3C', '#E89B3C', '#F4DC7A'],
+    ['#F4DC7A', '#F4DC7A', '#F4DC7A'],
+  ];
+  return (
+    <Svg width={size} height={size} viewBox="0 0 36 36">
+      {cells.map((r) =>
+        cells.map((c) => {
+          const x = 1 + c * 11.5;
+          const y = 1 + r * 11.5;
+          const isFox =
+            (kind === 'color' && ((r === 0 && c === 0) || (r === 2 && c === 2))) ||
+            (kind !== 'color' && r === 1 && c === 1);
+          const isX =
+            (kind === 'color' && !isFox) ||
+            (kind === 'line' && !isFox && (r === 1 || c === 1)) ||
+            (kind === 'touch' && !isFox);
+          const fill =
+            kind === 'color'
+              ? colorMap[r][c]
+              : kind === 'line'
+              ? r === 1 || c === 1
+                ? '#E89B3C'
+                : '#F4DC7A'
+              : '#E89B3C';
+          return (
+            <React.Fragment key={`${r}-${c}`}>
+              <Rect x={x} y={y} width="10.2" height="10.2" rx="2.4" fill={fill} />
+              {isFox && (
+                <>
+                  <Circle cx={x + 5.1} cy={y + 5.6} r="3.4" fill="#FFFFFF" />
+                  <Path
+                    d={`M${x + 2.2} ${y + 4.4} L${x + 2.1} ${y + 1.8} L${x + 4.4} ${y + 3.4} Z`}
+                    fill="#D9531E"
+                  />
+                  <Path
+                    d={`M${x + 8} ${y + 4.4} L${x + 8.1} ${y + 1.8} L${x + 5.8} ${y + 3.4} Z`}
+                    fill="#D9531E"
+                  />
+                  <Circle cx={x + 4} cy={y + 5.4} r="0.8" fill="#47291A" />
+                  <Circle cx={x + 6.2} cy={y + 5.4} r="0.8" fill="#47291A" />
+                </>
+              )}
+              {isX && (
+                <Path
+                  d={`M${x + 3} ${y + 3} L${x + 7.2} ${y + 7.2} M${x + 7.2} ${y + 3} L${x + 3} ${y + 7.2}`}
+                  stroke="rgba(255,255,255,0.92)"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              )}
+            </React.Fragment>
+          );
+        })
+      )}
+    </Svg>
+  );
+};
+
+/**
+ * Glossy 3D Blue Curved Undo Arrow matching Meowdoku's 4th bottom circular button.
+ */
+export const GlossyUndoIcon: React.FC<{ size?: number }> = ({ size = 30 }) => (
+  <Svg width={size} height={size} viewBox="0 0 32 32">
+    <Defs>
+      <LinearGradient id="undoBlue" x1="0" y1="0" x2="1" y2="1">
+        <Stop offset="0" stopColor="#4BC3FF" />
+        <Stop offset="1" stopColor="#1B8CEB" />
+      </LinearGradient>
+    </Defs>
+    <Path
+      d="M13 6.5 L4.5 13.5 L13 20.5 V16 C19.2 16 22.8 18.8 23.2 24.5 C26.6 21.5 27.6 16.5 25.4 12.2 C23.3 8.4 18.8 7 13 7.5 Z"
+      fill="url(#undoBlue)"
+    />
+  </Svg>
+);
+
+/**
+ * Cute Chibi Acorn-Critter / Sweeper Icon (3rd circular action button, Clear/Sweep).
+ */
+export const SweepCritterIcon: React.FC<{ size?: number }> = ({ size = 32 }) => (
+  <Svg width={size} height={size} viewBox="0 0 36 36">
+    {/* Big round ears */}
+    <Circle cx="9" cy="11" r="6" fill="#A99993" />
+    <Circle cx="9.4" cy="11.4" r="3.4" fill="#F5B4C2" />
+    <Circle cx="27" cy="11" r="6" fill="#A99993" />
+    <Circle cx="26.6" cy="11.4" r="3.4" fill="#F5B4C2" />
+    {/* Soft round face */}
+    <Ellipse cx="18" cy="20" rx="11.5" ry="10.2" fill="#B8AAA4" />
+    <Ellipse cx="18" cy="23.5" rx="7.5" ry="5.5" fill="#EBE2DE" />
+    {/* Eyes */}
+    <Circle cx="13.5" cy="18.5" r="2.1" fill="#3B2A25" />
+    <Circle cx="14.2" cy="17.8" r="0.7" fill="#FFFFFF" />
+    <Circle cx="22.5" cy="18.5" r="2.1" fill="#3B2A25" />
+    <Circle cx="23.2" cy="17.8" r="0.7" fill="#FFFFFF" />
+    {/* Cute pink nose & buck tooth */}
+    <Ellipse cx="18" cy="22" rx="2.4" ry="1.8" fill="#E87A96" />
+    <Rect x="16.6" y="24.2" width="2.8" height="2.4" rx="0.8" fill="#FFFFFF" />
+  </Svg>
+);
 
 /**
  * Glossy 3D-shaded red Heart icon matching Meowdoku's HUD hearts.

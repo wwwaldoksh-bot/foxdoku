@@ -1,16 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SanctuaryTab } from '../components/DailyCalendarModal';
 import {
-  CalendarIcon,
-  FlameIcon,
   FoxdokuLogo,
-  FoxIcon,
-  HelpCircleIcon,
+  FoxFullBodyIcon,
   SettingsIcon,
+  TreatLifeIcon,
   TrophyIcon,
 } from '../components/Icons';
-import { SanctuaryTab } from '../components/DailyCalendarModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { ACHIEVEMENTS } from '../engine/achievements';
 import { formatDateKey, getLevelSpec } from '../engine/levels';
@@ -45,6 +43,23 @@ const PRACTICE_ORDER: Difficulty[] = [
   'grandmaster',
 ];
 
+function getCountdownToMidnight(): string {
+  const now = new Date();
+  const midnight = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + 1,
+    0,
+    0,
+    0
+  );
+  const diffSec = Math.max(0, Math.floor((midnight.getTime() - now.getTime()) / 1000));
+  const h = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+  const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+  const s = String(diffSec % 60).padStart(2, '0');
+  return `${h}:${m}:${s}`;
+}
+
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   progress,
   theme,
@@ -64,6 +79,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const insets = useSafeAreaInsets();
   const [mysteryPractice, setMysteryPractice] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [foxHappy, setFoxHappy] = useState(false);
+  const [fedBonus, setFedBonus] = useState(0);
+  const [countdown, setCountdown] = useState(getCountdownToMidnight);
+
+  useEffect(() => {
+    const id = setInterval(() => setCountdown(getCountdownToMidnight()), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   const todayKey = formatDateKey();
   const todayRecord = progress.dailyRecords[todayKey];
@@ -77,16 +100,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       )
     : 0;
 
-  const todayLabel = new Date().toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
+  const isHardLevel =
+    nextSpec.difficulty === 'hard' ||
+    nextSpec.difficulty === 'expert' ||
+    nextSpec.difficulty === 'master' ||
+    nextSpec.difficulty === 'grandmaster';
+
+  // Cozy companion treat progress (just like Meowdoku's green feeding bar!)
+  const treatsEarned = Math.max(0, progress.totalSolved * 3 + 5 - fedBonus);
+  const hungerPct = Math.min(100, 35 + ((progress.totalSolved + fedBonus) % 7) * 10);
 
   const handlePress = (action: () => void) => {
     playSound('tap', progress.settings.soundEnabled);
     triggerHaptic('light', progress.settings.hapticsEnabled);
     action();
+  };
+
+  const handleFeedOrPetFox = () => {
+    playSound('fox', progress.settings.soundEnabled);
+    triggerHaptic('medium', progress.settings.hapticsEnabled);
+    setFoxHappy(true);
+    if (treatsEarned > 0) setFedBonus((b) => b + 1);
+    setTimeout(() => setFoxHappy(false), 1150);
   };
 
   return (
@@ -99,98 +134,127 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
-          {/* Top Status Row */}
+          {/* TOP BAR: Badges (Left) • Golden Treats Counter (Center) • Settings (Right) */}
           <View style={styles.topBar}>
-            <View style={styles.badgesRow}>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.pillBadge,
-                  { backgroundColor: theme.surface },
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => handlePress(() => onOpenDailyCalendar('stats'))}
-              >
-                <FlameIcon size={16} color={theme.foxOrange} />
-                <Text style={[styles.pillBadgeText, { color: theme.ink }]}>
-                  {progress.dailyStreak}d
-                </Text>
-              </Pressable>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.pillBadge,
-                  { backgroundColor: theme.surface },
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => handlePress(() => onOpenDailyCalendar('badges'))}
-                accessibilityLabel="Badges and Achievements"
-              >
-                <TrophyIcon size={16} color={theme.gold} />
-                <Text style={[styles.pillBadgeText, { color: theme.ink }]}>
-                  {progress.achievements.length}/{ACHIEVEMENTS.length}
-                </Text>
-              </Pressable>
-            </View>
+            <Pressable
+              style={({ pressed }) => [
+                styles.avatarBadgeBtn,
+                { backgroundColor: theme.surface, borderColor: theme.gold },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => handlePress(() => onOpenDailyCalendar('badges'))}
+              accessibilityLabel="Badges and Stats"
+            >
+              <TrophyIcon size={17} color={theme.gold} />
+              <Text style={[styles.avatarBadgeText, { color: theme.ink }]}>
+                {progress.achievements.length}/{ACHIEVEMENTS.length}
+              </Text>
+            </Pressable>
 
-            <View style={styles.topActions}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.centerTreatPill,
+                { backgroundColor: theme.surface },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => handlePress(() => onOpenDailyCalendar('stats'))}
+            >
+              <TreatLifeIcon size={19} filled />
+              <Text style={[styles.centerTreatCount, { color: theme.ink }]}>
+                {progress.totalSolved}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.circleBtn,
+                { backgroundColor: theme.surface },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => handlePress(() => setShowSettings(true))}
+              accessibilityLabel="Settings"
+            >
+              <SettingsIcon size={21} color={theme.ink} />
+            </Pressable>
+          </View>
+
+          {/* STACKED 2-LINE FOXDOKU WORDMARK (Screenshot 3!) */}
+          <View style={styles.logoCenter}>
+            <FoxdokuLogo width={196} dark={theme.isDark} />
+          </View>
+
+          {/* HERO STAGE: Left Chapters Circle • Center Standing Full-Body Fox • Right Treat Bubble & Themes */}
+          <View style={styles.heroStage}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.sideBubble,
+                { backgroundColor: theme.surface, borderColor: theme.gold },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => handlePress(onOpenChapters)}
+            >
+              <Text style={{ fontSize: 22 }}>🗺️</Text>
+              <View style={[styles.sideTag, { backgroundColor: theme.ink }]}>
+                <Text style={styles.sideTagText}>Ch.1–6</Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.mascotWrap,
+                pressed && { transform: [{ scale: 1.05 }] },
+              ]}
+              onPress={handleFeedOrPetFox}
+              accessibilityLabel="Pet or feed the Fox"
+            >
+              <FoxFullBodyIcon size={136} skin={foxSkin} happy={foxHappy} />
+            </Pressable>
+
+            <View style={styles.rightSideCol}>
               <Pressable
                 style={({ pressed }) => [
-                  styles.circleBtn,
+                  styles.thoughtBubble,
                   { backgroundColor: theme.surface },
+                  pressed && styles.pressed,
+                ]}
+                onPress={handleFeedOrPetFox}
+              >
+                <TreatLifeIcon size={24} filled />
+                <View style={[styles.treatCountBadge, { backgroundColor: theme.foxOrange }]}>
+                  <Text style={styles.treatCountText}>{treatsEarned}</Text>
+                </View>
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.sideBubbleSmall,
+                  { backgroundColor: theme.surface, borderColor: theme.indigo },
                   pressed && styles.pressed,
                 ]}
                 onPress={() => handlePress(onOpenThemes)}
-                accessibilityLabel="Themes & Skins"
+                accessibilityLabel="Themes and Fox Skins"
               >
-                <Text style={{ fontSize: 18 }}>{theme.emoji}</Text>
-              </Pressable>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.circleBtn,
-                  { backgroundColor: theme.surface },
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => handlePress(onOpenHelp)}
-                accessibilityLabel="How to Play"
-              >
-                <HelpCircleIcon size={21} color={theme.ink} />
-              </Pressable>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.circleBtn,
-                  { backgroundColor: theme.surface },
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => handlePress(() => setShowSettings(true))}
-                accessibilityLabel="Settings"
-              >
-                <SettingsIcon size={21} color={theme.ink} />
+                <Text style={{ fontSize: 19 }}>{theme.emoji}</Text>
               </Pressable>
             </View>
           </View>
 
-          {/* Hero Mascot (Tap to hear Fox Yip!) + Iconic FOXDOKU Wordmark */}
-          <View style={styles.hero}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.heroHalo,
-                { backgroundColor: theme.surface },
-                pressed && styles.heroHaloPressed,
-              ]}
-              onPress={() => {
-                playSound('fox', progress.settings.soundEnabled);
-                triggerHaptic('medium', progress.settings.hapticsEnabled);
-              }}
-              accessibilityLabel="Pet the Fox"
-            >
-              <FoxIcon size={82} skin={foxSkin} />
-            </Pressable>
-            <FoxdokuLogo width={250} dark={theme.isDark} />
-            <Text style={[styles.tagline, { color: theme.inkSoft }]}>
-              New Logic Puzzle • {theme.name}
-            </Text>
+          {/* GREEN COMPANION TREAT PROGRESS BAR (Matching Screenshot 3!) */}
+          <View style={styles.hungerRow}>
+            <View style={[styles.hungerIconCircle, { backgroundColor: theme.surface }]}>
+              <Text style={{ fontSize: 13 }}>🍴</Text>
+            </View>
+            <View style={[styles.hungerTrack, { backgroundColor: theme.border }]}>
+              <View
+                style={[
+                  styles.hungerFill,
+                  { width: `${hungerPct}%`, backgroundColor: '#56CF32' },
+                ]}
+              />
+            </View>
           </View>
 
-          {/* Auto-Saved In-Progress Board Banner */}
+          {/* RESUME SAVED BOARD BANNER (if mid-game) */}
           {saved && (
             <Pressable
               style={({ pressed }) => [
@@ -208,121 +272,71 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   IN-PROGRESS BOARD
                 </Text>
                 <Text style={[styles.resumeTitle, { color: theme.ink }]}>
-                  {saved.title}
-                </Text>
-                <Text style={[styles.resumeMeta, { color: theme.inkMuted }]}>
-                  {savedFoxCount}/{saved.size} 🦊 • {saved.hearts}/3 ❤️ •{' '}
+                  {saved.title} • {savedFoxCount}/{saved.size} 🦊 •{' '}
                   {formatDuration(saved.elapsedSec)}
                 </Text>
               </View>
-              <View
-                style={[styles.resumePill, { backgroundColor: theme.foxOrange }]}
-              >
+              <View style={[styles.resumePill, { backgroundColor: theme.foxOrange }]}>
                 <Text style={styles.resumePillText}>Resume ›</Text>
               </View>
             </Pressable>
           )}
 
-          {/* Primary Play Card */}
-          <View style={[styles.mainCard, { backgroundColor: theme.surface }]}>
-            <View style={styles.mainCardTop}>
-              <View>
-                <Text style={[styles.cardEyebrow, { color: theme.foxOrange }]}>
-                  CURRENT LEVEL
-                </Text>
-                <Text style={[styles.levelBig, { color: theme.ink }]}>
-                  Level {progress.currentLevel}
-                </Text>
-              </View>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.chaptersPill,
-                  { backgroundColor: theme.bg },
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => handlePress(onOpenChapters)}
-              >
-                <Text style={{ fontSize: 15 }}>🗺️</Text>
-                <Text style={[styles.chaptersPillText, { color: theme.ink }]}>
-                  Chapters
-                </Text>
-              </Pressable>
-            </View>
-
-            <View style={styles.chipsRow}>
-              <View style={[styles.metaChip, { backgroundColor: theme.bg }]}>
-                <Text style={[styles.metaChipText, { color: theme.inkSoft }]}>
-                  {nextSpec.size}×{nextSpec.size} •{' '}
-                  {DIFFICULTY_META[nextSpec.difficulty].label}
-                </Text>
-              </View>
-              {nextSpec.hasMystery && (
-                <View style={[styles.fogBadge, { backgroundColor: theme.indigoSoft }]}>
-                  <Text style={[styles.fogBadgeText, { color: theme.indigo }]}>
-                    ? Mystery Tiles
-                  </Text>
-                </View>
-              )}
+          {/* PRIMARY ORANGE LEVEL PILL WITH DIFFICULTY RIBBON (Exact Screenshot 3!) */}
+          <View style={styles.primaryCtaWrap}>
+            <View
+              style={[
+                styles.diffRibbon,
+                {
+                  backgroundColor: isHardLevel ? '#D94345' : '#805239',
+                },
+              ]}
+            >
+              <Text style={styles.diffRibbonText}>
+                {DIFFICULTY_META[nextSpec.difficulty].label}
+                {nextSpec.hasMystery ? ' • ?' : ''}
+              </Text>
             </View>
 
             <Pressable
               style={({ pressed }) => [
-                styles.playBtn,
+                styles.bigLevelPill,
                 {
                   backgroundColor: theme.foxOrange,
-                  borderBottomColor: theme.foxOrangeShadow,
+                  borderColor: isHardLevel ? '#D94345' : theme.foxOrangeShadow,
                 },
-                pressed && styles.playBtnPressed,
+                pressed && styles.pillPressed,
               ]}
               onPress={() =>
                 handlePress(() => onStartJourney(progress.currentLevel))
               }
             >
-              <Text style={styles.playBtnText}>
-                {progress.currentLevel === 1
-                  ? 'Play Level 1'
-                  : `Continue Level ${progress.currentLevel}`}
+              <Text style={styles.bigLevelText}>
+                Level {progress.currentLevel}
               </Text>
             </Pressable>
           </View>
 
-          {/* Daily Sanctuary Calendar Card */}
-          <Pressable
-            style={({ pressed }) => [
-              styles.dailyCard,
-              { backgroundColor: theme.surface },
-              pressed && styles.pressed,
-            ]}
-            onPress={() => handlePress(() => onOpenDailyCalendar('calendar'))}
-          >
-            <View style={[styles.dailyIcon, { backgroundColor: theme.goldSoft }]}>
-              <CalendarIcon size={25} color={theme.foxOrange} />
-            </View>
-            <View style={styles.dailyBody}>
-              <View style={styles.dailyTitleRow}>
-                <Text style={[styles.dailyTitle, { color: theme.ink }]}>
-                  Daily Calendar
-                </Text>
-                {todayRecord ? (
-                  <View style={[styles.donePill, { backgroundColor: theme.greenSoft }]}>
-                    <Text style={[styles.donePillText, { color: theme.greenAccent }]}>
-                      ✓ {formatDuration(todayRecord.timeSec)}
-                    </Text>
-                  </View>
-                ) : (
-                  <View style={[styles.todayPill, { backgroundColor: theme.badgeRed }]}>
-                    <Text style={styles.todayPillText}>TODAY</Text>
-                  </View>
-                )}
-              </View>
-              <Text style={[styles.dailySub, { color: theme.inkMuted }]}>
-                {todayLabel} • Play today or catch up on past days
+          {/* SECONDARY PERIWINKLE DAILY CHALLENGE PILL WITH LIVE COUNTDOWN (Exact Screenshot 3!) */}
+          <View style={styles.dailyCtaWrap}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.bigDailyPill,
+                { backgroundColor: '#90A3EC' },
+                pressed && styles.pillPressed,
+              ]}
+              onPress={() => handlePress(() => onOpenDailyCalendar('calendar'))}
+            >
+              <Text style={styles.bigDailyText}>
+                {todayRecord ? 'Daily Challenge ✓' : 'Daily Challenge'}
               </Text>
+            </Pressable>
+            <View style={styles.countdownTag}>
+              <Text style={styles.countdownText}>⏱️ {countdown}</Text>
             </View>
-            <Text style={[styles.chevron, { color: theme.inkMuted }]}>›</Text>
-          </Pressable>
+          </View>
 
-          {/* Free Play Grid Selector */}
+          {/* FREE PLAY GRID SELECTOR (Below the fold) */}
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: theme.ink }]}>
               Free Play
@@ -422,44 +436,56 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingTop: 10,
     alignItems: 'center',
   },
   container: {
     width: '100%',
-    maxWidth: 440,
+    maxWidth: 420,
+    alignItems: 'center',
   },
   topBar: {
+    width: '100%',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 8,
   },
-  badgesRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  pillBadge: {
+  avatarBadgeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 13,
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 999,
+    borderRadius: 16,
+    borderWidth: 2,
     shadowColor: '#8B6248',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 2,
   },
-  pillBadgeText: {
-    fontSize: 13.5,
-    fontWeight: '800',
+  avatarBadgeText: {
+    fontSize: 13,
+    fontWeight: '900',
   },
-  topActions: {
+  centerTreatPill: {
     flexDirection: 'row',
-    gap: 8,
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 999,
+    shadowColor: '#8B6248',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.09,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  centerTreatCount: {
+    fontSize: 16,
+    fontWeight: '900',
   },
   circleBtn: {
     width: 42,
@@ -469,220 +495,238 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     shadowColor: '#8B6248',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.09,
     shadowRadius: 8,
     elevation: 2,
   },
-  hero: {
+  logoCenter: {
     alignItems: 'center',
     marginTop: 4,
-    marginBottom: 16,
+    marginBottom: 6,
   },
-  heroHalo: {
-    width: 108,
-    height: 108,
-    borderRadius: 54,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-    shadowColor: '#DF7A3A',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.16,
-    shadowRadius: 22,
-    elevation: 5,
-  },
-  heroHaloPressed: {
-    transform: [{ scale: 1.08 }],
-  },
-  tagline: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    marginTop: 2,
-    letterSpacing: 0.3,
-  },
-  resumeCard: {
+  heroStage: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 22,
-    borderWidth: 2,
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    marginBottom: 14,
-    gap: 12,
-    shadowColor: '#DF7A3A',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
+    paddingHorizontal: 8,
+    marginBottom: 6,
+  },
+  sideBubble: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    borderWidth: 2.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    shadowColor: '#8B6248',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
     elevation: 3,
+  },
+  sideTag: {
+    position: 'absolute',
+    bottom: -8,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  sideTagText: {
+    color: '#FFFFFF',
+    fontSize: 9.5,
+    fontWeight: '900',
+  },
+  mascotWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rightSideCol: {
+    alignItems: 'center',
+    gap: 10,
+  },
+  thoughtBubble: {
+    width: 58,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    shadowColor: '#8B6248',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  treatCountBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -4,
+    minWidth: 22,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  treatCountText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  sideBubbleSmall: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 2.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#8B6248',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  hungerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: 196,
+    marginBottom: 18,
+  },
+  hungerIconCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -8,
+    zIndex: 2,
+    shadowColor: '#8B6248',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  hungerTrack: {
+    flex: 1,
+    height: 14,
+    borderRadius: 999,
+    padding: 2,
+    overflow: 'hidden',
+  },
+  hungerFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  resumeCard: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 20,
+    borderWidth: 2,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 14,
+    gap: 10,
   },
   resumeLeft: {
     flex: 1,
   },
   resumeEyebrow: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '900',
-    letterSpacing: 1.1,
+    letterSpacing: 1,
   },
   resumeTitle: {
-    fontSize: 17,
-    fontWeight: '900',
+    fontSize: 13.5,
+    fontWeight: '800',
     marginTop: 1,
   },
-  resumeMeta: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    marginTop: 2,
-  },
   resumePill: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 12,
   },
   resumePillText: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: 12.5,
     fontWeight: '900',
   },
-  mainCard: {
-    borderRadius: 26,
-    padding: 20,
-    marginBottom: 14,
-    shadowColor: '#8B6248',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.09,
-    shadowRadius: 20,
-    elevation: 4,
-  },
-  mainCardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  primaryCtaWrap: {
+    width: '88%',
     alignItems: 'center',
-  },
-  cardEyebrow: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    marginBottom: 2,
-  },
-  levelBig: {
-    fontSize: 28,
-    fontWeight: '900',
-  },
-  chaptersPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-    borderRadius: 14,
-  },
-  chaptersPillText: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 10,
     marginBottom: 16,
   },
-  metaChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 12,
+  diffRibbon: {
+    paddingHorizontal: 22,
+    paddingVertical: 4,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    marginBottom: -2,
+    zIndex: 2,
   },
-  metaChipText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  fogBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-  },
-  fogBadgeText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  playBtn: {
-    paddingVertical: 15,
-    borderRadius: 18,
-    alignItems: 'center',
-    borderBottomWidth: 4,
-  },
-  playBtnPressed: {
-    opacity: 0.9,
-    transform: [{ translateY: 1 }],
-  },
-  playBtnText: {
+  diffRibbonText: {
     color: '#FFFFFF',
-    fontSize: 17,
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  bigLevelPill: {
+    width: '100%',
+    paddingVertical: 16,
+    borderRadius: 999,
+    borderWidth: 3.5,
+    alignItems: 'center',
+    shadowColor: '#F49422',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 14,
+    elevation: 5,
+  },
+  bigLevelText: {
+    color: '#FFFFFF',
+    fontSize: 25,
     fontWeight: '900',
     letterSpacing: 0.3,
   },
-  dailyCard: {
-    flexDirection: 'row',
+  dailyCtaWrap: {
+    width: '88%',
     alignItems: 'center',
-    borderRadius: 22,
-    padding: 15,
-    marginBottom: 22,
-    gap: 13,
-    shadowColor: '#8B6248',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
+    marginBottom: 26,
+  },
+  bigDailyPill: {
+    width: '100%',
+    paddingVertical: 15,
+    borderRadius: 999,
+    alignItems: 'center',
+    shadowColor: '#90A3EC',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.32,
     shadowRadius: 14,
-    elevation: 3,
+    elevation: 4,
   },
-  dailyIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dailyBody: {
-    flex: 1,
-  },
-  dailyTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dailyTitle: {
-    fontSize: 16.5,
-    fontWeight: '800',
-  },
-  dailySub: {
-    fontSize: 12.5,
-    marginTop: 2,
-  },
-  todayPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  todayPillText: {
+  bigDailyText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 21,
     fontWeight: '900',
-    letterSpacing: 0.6,
   },
-  donePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
+  countdownTag: {
+    backgroundColor: '#7E91DC',
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderBottomLeftRadius: 12,
+    borderBottomRightRadius: 12,
+    marginTop: -2,
   },
-  donePillText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-  },
-  chevron: {
-    fontSize: 26,
-    fontWeight: '700',
+  countdownText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
   },
   sectionHeader: {
+    width: '100%',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -702,6 +746,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   practiceGrid: {
+    width: '100%',
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
@@ -749,5 +794,9 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.86,
     transform: [{ scale: 0.98 }],
+  },
+  pillPressed: {
+    opacity: 0.92,
+    transform: [{ scale: 0.985 }],
   },
 });

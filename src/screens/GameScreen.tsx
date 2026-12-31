@@ -12,12 +12,15 @@ import { ConfettiBurst } from '../components/ConfettiBurst';
 import {
   BackIcon,
   CoordsGridIcon,
+  FlameIcon,
   FoxIcon,
-  HeartIcon,
+  FoxSilhouetteIcon,
+  GlossyUndoIcon,
   LightbulbIcon,
+  RuleMiniDiagram,
   SettingsIcon,
-  TrashIcon,
-  UndoIcon,
+  SweepCritterIcon,
+  TreatLifeIcon,
 } from '../components/Icons';
 import { InputMode, PuzzleBoard } from '../components/PuzzleBoard';
 import { GameOverModal, VictoryModal } from '../components/ResultModal';
@@ -33,6 +36,7 @@ import {
   BoardSnapshot,
   CellCoord,
   CellMark,
+  DIFFICULTY_META,
   HintAction,
   PuzzleData,
 } from '../engine/types';
@@ -191,6 +195,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const [showVictory, setShowVictory] = useState(false);
   const [showGameOver, setShowGameOver] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [introBanner, setIntroBanner] = useState<'challenge' | 'streak' | null>(null);
 
   const soundOn = progress.settings.soundEnabled;
   const hapticsOn = progress.settings.hapticsEnabled;
@@ -231,6 +236,31 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     setIsSolved(false);
     setShowVictory(false);
     setShowGameOver(false);
+
+    // Show brief Challenge or Win Streak splash banner on fresh starts
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (!saved) {
+      const isHardChallenge =
+        puzzle.mode === 'daily' ||
+        puzzle.difficulty === 'hard' ||
+        puzzle.difficulty === 'expert' ||
+        puzzle.difficulty === 'master' ||
+        puzzle.difficulty === 'grandmaster';
+      if (isHardChallenge) {
+        setIntroBanner('challenge');
+        timer = setTimeout(() => setIntroBanner(null), 2300);
+      } else if (progress.dailyStreak >= 2) {
+        setIntroBanner('streak');
+        timer = setTimeout(() => setIntroBanner(null), 1700);
+      } else {
+        setIntroBanner(null);
+      }
+    } else {
+      setIntroBanner(null);
+    }
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [puzzle.id, puzzle.size]);
 
@@ -587,8 +617,22 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
   const boardSizePx = Math.max(
     256,
-    Math.min(winWidth - 28, winHeight - 380, 412)
+    Math.min(winWidth - 28, winHeight - 385, 412)
   );
+
+  // Live Score calculation (matching reference Score counter)
+  const score = foxesPlaced * 175 + (foxesPlaced > 0 ? Math.max(0, 400 - elapsedSec * 2) : 0);
+  const diffMeta = DIFFICULTY_META[puzzle.difficulty];
+  const challengeRate = (34 + ((puzzle.seed >>> 3) % 28) + ((puzzle.seed % 9) * 0.1)).toFixed(1);
+
+  // Sort tracker regions: solved foxes cleanly slide to the left (just like Screenshot 7!)
+  const orderedRegions = useMemo(() => {
+    const all = Array.from({ length: puzzle.size }, (_, i) => i);
+    return [
+      ...all.filter((r) => solvedRegions.has(r)),
+      ...all.filter((r) => !solvedRegions.has(r)),
+    ];
+  }, [puzzle.size, solvedRegions]);
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
@@ -607,7 +651,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         scrollEnabled={winHeight < 680}
       >
         <View style={styles.wrapper}>
-          {/* ROW 1: Header */}
+          {/* ROW 1: Reference 3-Column Stat Header (Level | Score | Difficulty) */}
           <View style={styles.topRow}>
             <Pressable
               style={({ pressed }) => [
@@ -621,66 +665,75 @@ export const GameScreen: React.FC<GameScreenProps> = ({
               <BackIcon size={21} color={theme.ink} />
             </Pressable>
 
-            <View style={styles.titleCenter}>
-              <Text style={[styles.levelTitle, { color: theme.ink }]}>
-                {puzzle.title}
-              </Text>
-              <Text style={[styles.timerSub, { color: theme.inkMuted }]}>
+            <View style={styles.statsHeaderCenter}>
+              <View style={styles.statCol}>
+                <Text style={[styles.statLabel, { color: theme.inkSoft }]}>
+                  {puzzle.mode === 'daily' ? 'Daily' : 'Level'}
+                </Text>
+                <Text style={[styles.statVal, { color: theme.ink }]}>
+                  {puzzle.mode === 'journey'
+                    ? puzzle.levelNumber
+                    : puzzle.mode === 'daily'
+                    ? puzzle.title.replace('Daily • ', '')
+                    : `${puzzle.size}×${puzzle.size}`}
+                </Text>
+              </View>
+
+              <View style={styles.statCol}>
+                <Text style={[styles.statLabel, { color: theme.inkSoft }]}>Score</Text>
+                <Text
+                  style={[
+                    styles.statVal,
+                    { color: score > 0 ? '#B5409C' : theme.ink },
+                  ]}
+                >
+                  {score}
+                </Text>
+              </View>
+
+              <View style={styles.statCol}>
+                <View style={styles.diffLabelRow}>
+                  <FlameIcon size={13} color={theme.ink} />
+                </View>
+                <Text style={[styles.statVal, { color: theme.ink }]}>
+                  {diffMeta.label}
+                </Text>
+              </View>
+            </View>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.circleBtn,
+                { backgroundColor: theme.surface },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => {
+                playSound('tap', soundOn);
+                setShowSettings(true);
+              }}
+              accessibilityLabel="Settings"
+            >
+              <SettingsIcon size={21} color={theme.ink} />
+            </Pressable>
+          </View>
+
+          {/* ROW 2: Twin White Status Pills (3 Golden Treats + Stopwatch Timer) */}
+          <View style={styles.pillsRow}>
+            <View style={[styles.statusPill, { backgroundColor: theme.surface }]}>
+              {[0, 1, 2].map((i) => (
+                <TreatLifeIcon key={i} size={23} filled={i < hearts} />
+              ))}
+            </View>
+
+            <View style={[styles.statusPill, { backgroundColor: theme.surface }]}>
+              <Text style={{ fontSize: 15 }}>⏱️</Text>
+              <Text style={[styles.timerPillText, { color: theme.ink }]}>
                 {formatDuration(elapsedSec)}
               </Text>
             </View>
-
-            <View style={styles.topRightGroup}>
-              {history.length > 0 && !isSolved && (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.circleBtn,
-                    { backgroundColor: theme.surface },
-                    pressed && styles.pressed,
-                  ]}
-                  onPress={handleUndo}
-                  accessibilityLabel="Undo"
-                >
-                  <UndoIcon size={19} color={theme.ink} />
-                </Pressable>
-              )}
-              <Pressable
-                style={({ pressed }) => [
-                  styles.circleBtn,
-                  { backgroundColor: theme.surface },
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => {
-                  playSound('tap', soundOn);
-                  setShowSettings(true);
-                }}
-                accessibilityLabel="Settings"
-              >
-                <SettingsIcon size={21} color={theme.ink} />
-              </Pressable>
-            </View>
           </View>
 
-          {/* ROW 2: Twin White Status Pills */}
-          <View style={styles.pillsRow}>
-            <View style={[styles.statusPill, { backgroundColor: theme.surface }]}>
-              <FoxIcon size={24} skin={foxSkin} />
-              <Text style={[styles.foxCountGreen, { color: theme.greenAccent }]}>
-                {foxesPlaced}
-                <Text style={{ color: theme.inkSoft, fontWeight: '700' }}>
-                  /{puzzle.size}
-                </Text>
-              </Text>
-            </View>
-
-            <View style={[styles.statusPill, { backgroundColor: theme.surface }]}>
-              {[0, 1, 2].map((i) => (
-                <HeartIcon key={i} size={21} filled={i < hearts} />
-              ))}
-            </View>
-          </View>
-
-          {/* ROW 3: 3-Column Rules Strip (with live crimson flash on broken rule!) OR Active Hint Card */}
+          {/* ROW 3: 3-Column Visual Diagram Rules Strip OR Active Hint Card */}
           {activeHint ? (
             <View
               style={[
@@ -733,165 +786,166 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 onOpenHelp();
               }}
             >
-              <View
-                style={[
-                  styles.ruleCol,
-                  violatedRule === 'color' && {
-                    backgroundColor: theme.heartRedSoft,
-                    borderRadius: 10,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.ruleColText,
-                    {
-                      color:
-                        violatedRule === 'color'
-                          ? theme.heartRed
-                          : theme.inkSoft,
-                    },
-                  ]}
-                >
-                  1 Fox per{'\n'}color
-                </Text>
-              </View>
-              <View
-                style={[styles.ruleDivider, { backgroundColor: theme.border }]}
-              />
-              <View
-                style={[
-                  styles.ruleCol,
-                  violatedRule === 'line' && {
-                    backgroundColor: theme.heartRedSoft,
-                    borderRadius: 10,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.ruleColText,
-                    {
-                      color:
-                        violatedRule === 'line' ? theme.heartRed : theme.inkSoft,
-                    },
-                  ]}
-                >
-                  1 Fox per{'\n'}column & row
-                </Text>
-              </View>
-              <View
-                style={[styles.ruleDivider, { backgroundColor: theme.border }]}
-              />
-              <View
-                style={[
-                  styles.ruleCol,
-                  violatedRule === 'touch' && {
-                    backgroundColor: theme.heartRedSoft,
-                    borderRadius: 10,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.ruleColText,
-                    {
-                      color:
-                        violatedRule === 'touch'
-                          ? theme.heartRed
-                          : theme.inkSoft,
-                    },
-                  ]}
-                >
-                  Foxes cannot{'\n'}touch
-                </Text>
-              </View>
+              {(
+                [
+                  { key: 'color', label: '1 Fox per\ncolor' },
+                  { key: 'line', label: '1 Fox per\ncolumn & row' },
+                  { key: 'touch', label: 'Foxes cannot\ntouch' },
+                ] as const
+              ).map((item) => {
+                const isBroken = violatedRule === item.key;
+                return (
+                  <View
+                    key={item.key}
+                    style={[
+                      styles.ruleBox,
+                      {
+                        backgroundColor: isBroken
+                          ? theme.heartRedSoft
+                          : theme.bg,
+                      },
+                    ]}
+                  >
+                    <RuleMiniDiagram kind={item.key} size={30} />
+                    <Text
+                      style={[
+                        styles.ruleColText,
+                        { color: isBroken ? theme.heartRed : theme.ink },
+                      ]}
+                      numberOfLines={3}
+                    >
+                      {item.label}
+                    </Text>
+                  </View>
+                );
+              })}
             </Pressable>
           )}
 
-          {/* ROW 4: Interactive Color Tracker Strip (Tap any color chip to highlight that territory!) */}
-          <View style={styles.trackerRow}>
-            {Array.from({ length: puzzle.size }, (_, reg) => {
-              const isRegionSolved = solvedRegions.has(reg);
-              const isFocused = focusedRegion === reg;
-              const col = theme.tiles[reg % theme.tiles.length];
-              return (
-                <Pressable
-                  key={reg}
-                  onPress={() => {
-                    playSound('tap', soundOn);
-                    setFocusedRegion((prev) => (prev === reg ? null : reg));
-                  }}
-                  style={[
-                    styles.trackerChip,
-                    {
-                      backgroundColor: col,
-                      borderColor: isFocused ? theme.ink : 'transparent',
-                      opacity: isRegionSolved ? 0.92 : 1,
-                      transform: [{ scale: isFocused ? 1.15 : 1 }],
-                    },
-                  ]}
-                >
-                  {isRegionSolved ? (
-                    <FoxIcon size={20} skin={foxSkin} />
-                  ) : progress.settings.colorBlindMode ? (
-                    <Text style={styles.trackerSym}>
-                      {COLOR_BLIND_SYMBOLS[reg % COLOR_BLIND_SYMBOLS.length]}
-                    </Text>
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* MAIN PUZZLE BOARD */}
-          <View style={styles.boardWrap}>
-            <PuzzleBoard
-              puzzle={puzzle}
-              board={board}
-              revealedMystery={revealedMystery}
-              boardSizePx={boardSizePx}
-              theme={theme}
-              foxSkin={foxSkin}
-              colorBlindMode={progress.settings.colorBlindMode}
-              crosshairHighlight={progress.settings.crosshairHighlight}
-              focusedRegion={focusedRegion}
-              inputMode={inputMode}
-              showCoordinates={showCoordinates}
-              activeHint={activeHint}
-              errorCell={errorCell}
-              lastPlacedFox={lastPlacedFox}
-              isSolved={isSolved}
-              disabled={isSolved || showGameOver}
-              onStartStroke={pushSnapshot}
-              onMarkX={handleMarkX}
-              onAttemptPlaceFox={handleAttemptPlaceFox}
-            />
-          </View>
-
-          {/* BOTTOM ACTION DOCK: Exact 4 Circular Buttons */}
-          <View style={styles.bottomDock}>
-            <Pressable
-              style={({ pressed }) => [styles.dockItem, pressed && styles.pressed]}
-              onPress={handleClearManualXs}
+          {/* ATTACHED NOTCHED FOX-SILHOUETTE TRACKER TAB + MAIN BOARD */}
+          <View style={styles.boardAssembly}>
+            <View
+              style={[
+                styles.notchedTab,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.boardCardBorder,
+                },
+              ]}
             >
-              <View style={[styles.dockCircle, { backgroundColor: theme.surface }]}>
-                <TrashIcon size={25} color={theme.ink} />
-              </View>
-              <Text style={[styles.dockLabel, { color: theme.inkSoft }]}>Clear</Text>
-            </Pressable>
+              {orderedRegions.map((reg) => {
+                const isRegionSolved = solvedRegions.has(reg);
+                const isFocused = focusedRegion === reg;
+                const col = theme.tiles[reg % theme.tiles.length];
+                const iconSize = puzzle.size >= 9 ? 20 : 23;
+                return (
+                  <Pressable
+                    key={reg}
+                    onPress={() => {
+                      playSound('tap', soundOn);
+                      setFocusedRegion((prev) => (prev === reg ? null : reg));
+                    }}
+                    style={[
+                      styles.silhouetteBtn,
+                      isFocused && {
+                        transform: [{ scale: 1.22 }],
+                      },
+                    ]}
+                  >
+                    {isRegionSolved ? (
+                      <View style={styles.solvedSilWrap}>
+                        <FoxIcon size={iconSize + 2} skin={foxSkin} />
+                        <View
+                          style={[
+                            styles.solvedColorDot,
+                            { backgroundColor: col, borderColor: theme.surface },
+                          ]}
+                        />
+                      </View>
+                    ) : (
+                      <View style={styles.silWrap}>
+                        <FoxSilhouetteIcon size={iconSize} color={col} />
+                        {progress.settings.colorBlindMode && (
+                          <Text style={styles.silSymbol}>
+                            {COLOR_BLIND_SYMBOLS[reg % COLOR_BLIND_SYMBOLS.length]}
+                          </Text>
+                        )}
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
 
+            <View style={styles.boardWrap}>
+              <PuzzleBoard
+                puzzle={puzzle}
+                board={board}
+                revealedMystery={revealedMystery}
+                boardSizePx={boardSizePx}
+                theme={theme}
+                foxSkin={foxSkin}
+                colorBlindMode={progress.settings.colorBlindMode}
+                crosshairHighlight={progress.settings.crosshairHighlight}
+                focusedRegion={focusedRegion}
+                inputMode={inputMode}
+                showCoordinates={showCoordinates}
+                activeHint={activeHint}
+                errorCell={errorCell}
+                lastPlacedFox={lastPlacedFox}
+                isSolved={isSolved}
+                disabled={isSolved || showGameOver}
+                onStartStroke={pushSnapshot}
+                onMarkX={handleMarkX}
+                onAttemptPlaceFox={handleAttemptPlaceFox}
+              />
+
+              {/* Transient Challenge / Win Streak Banner (matching Screenshots 4 & 9) */}
+              {introBanner === 'challenge' && (
+                <Pressable
+                  style={styles.challengeOverlay}
+                  onPress={() => setIntroBanner(null)}
+                >
+                  <Text style={styles.challengeTitle}>🎯 Challenge</Text>
+                  <Text style={styles.challengeBody}>
+                    <Text style={{ color: '#FDE047', fontWeight: '900' }}>
+                      {challengeRate}%
+                    </Text>{' '}
+                    of players cleared it on their first try. You could be next.
+                  </Text>
+                </Pressable>
+              )}
+
+              {introBanner === 'streak' && (
+                <Pressable
+                  style={styles.streakOverlay}
+                  onPress={() => setIntroBanner(null)}
+                >
+                  <View style={styles.pawBadgeCircle}>
+                    <Text style={styles.pawBadgeNum}>{progress.dailyStreak}</Text>
+                  </View>
+                  <Text style={styles.streakBannerText}>
+                    <Text style={{ color: '#4ADE80' }}>{progress.dailyStreak}</Text>{' '}
+                    Win Streak!
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+
+          {/* BOTTOM ACTION DOCK: Exact 4 Meowdoku-Style Circular Buttons */}
+          <View style={styles.bottomDock}>
             <Pressable
               style={({ pressed }) => [styles.dockItem, pressed && styles.pressed]}
               onPress={handleLocateFox}
             >
               <View style={[styles.dockCircle, { backgroundColor: theme.surface }]}>
-                <FoxIcon size={34} skin={foxSkin} winking />
+                <FoxIcon size={35} skin={foxSkin} winking />
                 <View
                   style={[
                     styles.dockBadge,
                     {
-                      backgroundColor: theme.badgeGreen,
+                      backgroundColor: theme.badgeRed,
                       borderColor: theme.surface,
                     },
                   ]}
@@ -927,60 +981,97 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
             <Pressable
               style={({ pressed }) => [styles.dockItem, pressed && styles.pressed]}
+              onPress={handleClearManualXs}
+            >
+              <View style={[styles.dockCircle, { backgroundColor: theme.surface }]}>
+                <SweepCritterIcon size={34} />
+              </View>
+              <Text style={[styles.dockLabel, { color: theme.inkSoft }]}>Clear X</Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [styles.dockItem, pressed && styles.pressed]}
+              onPress={handleUndo}
+            >
+              <View style={[styles.dockCircle, { backgroundColor: theme.surface }]}>
+                <GlossyUndoIcon size={30} />
+                {history.length > 0 && (
+                  <View
+                    style={[
+                      styles.dockBadge,
+                      {
+                        backgroundColor: theme.badgeGreen,
+                        borderColor: theme.surface,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.dockBadgeText}>{history.length}</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={[styles.dockLabel, { color: theme.inkSoft }]}>Undo</Text>
+            </Pressable>
+          </View>
+
+          {/* Compact Helper Strip: 1-Tap Fox Mode + Coordinates Toggle */}
+          <View style={styles.subPillsRow}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.modeTogglePill,
+                {
+                  backgroundColor:
+                    inputMode === 'fox' ? theme.foxOrange : theme.surface,
+                },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => {
+                playSound('tap', soundOn);
+                triggerHaptic('light', hapticsOn);
+                setInputMode((m) => (m === 'classic' ? 'fox' : 'classic'));
+              }}
+            >
+              <Text
+                style={[
+                  styles.modeToggleText,
+                  { color: inputMode === 'fox' ? '#FFFFFF' : theme.inkSoft },
+                ]}
+              >
+                {inputMode === 'fox'
+                  ? '🦊 1-Tap Fox ON'
+                  : '✕ Tap X • 2×Tap 🦊'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.coordsPill,
+                {
+                  backgroundColor: showCoordinates
+                    ? theme.foxOrange
+                    : theme.surface,
+                },
+                pressed && styles.pressed,
+              ]}
               onPress={() => {
                 playSound('tap', soundOn);
                 triggerHaptic('light', hapticsOn);
                 setShowCoordinates((prev) => !prev);
               }}
             >
-              <View
+              <CoordsGridIcon
+                size={14}
+                color={showCoordinates ? '#FFFFFF' : theme.inkSoft}
+              />
+              <Text
                 style={[
-                  styles.dockCircle,
-                  {
-                    backgroundColor: showCoordinates
-                      ? theme.foxOrange
-                      : theme.surface,
-                  },
+                  styles.modeToggleText,
+                  { color: showCoordinates ? '#FFFFFF' : theme.inkSoft },
                 ]}
               >
-                <CoordsGridIcon
-                  size={25}
-                  color={showCoordinates ? '#FFFFFF' : theme.ink}
-                />
-              </View>
-              <Text style={[styles.dockLabel, { color: theme.inkSoft }]}>
-                Coordinates
+                A1
               </Text>
             </Pressable>
           </View>
-
-          {/* Quick Tap Mode Pill */}
-          <Pressable
-            style={({ pressed }) => [
-              styles.modeTogglePill,
-              {
-                backgroundColor:
-                  inputMode === 'fox' ? theme.foxOrange : theme.surface,
-              },
-              pressed && styles.pressed,
-            ]}
-            onPress={() => {
-              playSound('tap', soundOn);
-              triggerHaptic('light', hapticsOn);
-              setInputMode((m) => (m === 'classic' ? 'fox' : 'classic'));
-            }}
-          >
-            <Text
-              style={[
-                styles.modeToggleText,
-                { color: inputMode === 'fox' ? '#FFFFFF' : theme.inkSoft },
-              ]}
-            >
-              {inputMode === 'fox'
-                ? '🦊 1-Tap Fox Mode ON (Tap to switch)'
-                : '✕ Tap for X • Double-Tap for 🦊  |  Switch to 1-Tap 🦊'}
-            </Text>
-          </Pressable>
         </View>
       </ScrollView>
 
@@ -1075,17 +1166,28 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 3,
   },
-  titleCenter: {
-    alignItems: 'center',
+  statsHeaderCenter: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-evenly',
+    paddingHorizontal: 6,
   },
-  levelTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+  statCol: {
+    alignItems: 'center',
   },
-  timerSub: {
-    fontSize: 12,
+  statLabel: {
+    fontSize: 11.5,
     fontWeight: '700',
+  },
+  diffLabelRow: {
+    height: 15,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  statVal: {
+    fontSize: 19,
+    fontWeight: '900',
     marginTop: 1,
     fontVariant: ['tabular-nums'],
   },
@@ -1093,33 +1195,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 14,
-    marginBottom: 12,
+    gap: 12,
+    marginBottom: 11,
   },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 6.5,
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     borderRadius: 999,
     shadowColor: '#8B6248',
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.08,
-    shadowRadius: 10,
+    shadowRadius: 8,
     elevation: 2,
   },
-  foxCountGreen: {
-    fontSize: 16,
+  timerPillText: {
+    fontSize: 15,
     fontWeight: '900',
+    fontVariant: ['tabular-nums'],
   },
   rulesStrip: {
     width: '100%',
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'stretch',
+    gap: 6,
     borderRadius: 16,
-    paddingVertical: 8,
-    paddingHorizontal: 6,
+    padding: 6,
     marginBottom: 10,
     shadowColor: '#8B6248',
     shadowOffset: { width: 0, height: 3 },
@@ -1127,43 +1230,145 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
-  ruleCol: {
+  ruleBox: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-    paddingVertical: 2,
+    gap: 5,
+    borderRadius: 11,
+    paddingHorizontal: 6,
+    paddingVertical: 5,
   },
   ruleColText: {
-    fontSize: 11.5,
+    flex: 1,
+    fontSize: 10,
     fontWeight: '700',
-    textAlign: 'center',
-    lineHeight: 15,
+    lineHeight: 12.5,
   },
-  ruleDivider: {
-    width: 1,
-    height: 24,
+  boardAssembly: {
+    alignItems: 'center',
+    width: '100%',
   },
-  trackerRow: {
+  notchedTab: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     flexWrap: 'wrap',
-    gap: 7,
-    marginBottom: 12,
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingTop: 6,
+    paddingBottom: 6,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderWidth: 1.5,
+    borderBottomWidth: 0,
+    marginBottom: -3,
+    zIndex: 2,
   },
-  trackerChip: {
-    width: 26,
-    height: 26,
-    borderRadius: 9,
+  silhouetteBtn: {
+    padding: 1,
+  },
+  silWrap: {
+    position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
   },
-  trackerSym: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 11,
+  silSymbol: {
+    position: 'absolute',
+    color: 'rgba(255,255,255,0.92)',
+    fontSize: 9,
     fontWeight: '900',
+    top: 6,
+  },
+  solvedSilWrap: {
+    position: 'relative',
+  },
+  solvedColorDot: {
+    position: 'absolute',
+    right: -1,
+    bottom: -1,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1.5,
+  },
+  challengeOverlay: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    top: '34%',
+    backgroundColor: 'rgba(34, 22, 16, 0.84)',
+    borderRadius: 18,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  challengeTitle: {
+    color: '#F59E0B',
+    fontSize: 22,
+    fontWeight: '900',
+    marginBottom: 6,
+  },
+  challengeBody: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  streakOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(30, 20, 16, 0.62)',
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  pawBadgeCircle: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    backgroundColor: '#F58529',
+    borderWidth: 4,
+    borderColor: '#FFD65A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  pawBadgeNum: {
+    color: '#FFFFFF',
+    fontSize: 36,
+    fontWeight: '900',
+  },
+  streakBannerText: {
+    color: '#FDE68A',
+    fontSize: 22,
+    fontWeight: '900',
+  },
+  subPillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  coordsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    shadowColor: '#8B6248',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
   toastCard: {
     width: '100%',

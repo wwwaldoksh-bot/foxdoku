@@ -8,6 +8,7 @@ import {
   SanctuaryTab,
 } from './src/components/DailyCalendarModal';
 import { HowToPlayModal } from './src/components/HowToPlayModal';
+import { SplashIntro } from './src/components/SplashIntro';
 import { ThemesModal } from './src/components/ThemesModal';
 import {
   AchievementDef,
@@ -36,6 +37,7 @@ import { playSound, setZenMusicEnabled } from './src/utils/feedback';
 export default function App() {
   const [progress, setProgress] = useState<PlayerProgress>(DEFAULT_PROGRESS);
   const [hydrated, setHydrated] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
   const [activePuzzle, setActivePuzzle] = useState<PuzzleData | null>(null);
   const [practiceMystery, setPracticeMystery] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -356,6 +358,15 @@ export default function App() {
         <View style={[styles.loading, { backgroundColor: theme.bg }]}>
           <ActivityIndicator size="large" color={theme.foxOrange} />
         </View>
+      </SafeAreaProvider>
+    );
+  }
+
+  if (showSplash) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+        <SplashIntro theme={theme} onFinish={() => setShowSplash(false)} />
       </SafeAreaProvider>
     );
   }

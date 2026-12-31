@@ -143,8 +143,8 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
       }
     }, [isError, shakeAnim]);
 
-    const foxSize = Math.max(22, Math.floor(cellSize * 0.8));
-    const xSize = Math.max(14, Math.floor(cellSize * 0.52));
+    const foxSize = Math.max(26, Math.floor(cellSize * 0.92));
+    const xSize = Math.max(18, Math.floor(cellSize * 0.72));
     const enterScale = enterAnim.interpolate({
       inputRange: [0, 1],
       outputRange: [0.68, 1],
@@ -159,17 +159,13 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
             width: cellSize,
             height: cellSize,
             borderRadius: tileRadius,
-            backgroundColor: isError
-              ? errorFlashColor
-              : isMysteryHidden
-                ? mysteryBgColor
-                : bgColor,
+            backgroundColor: isMysteryHidden ? mysteryBgColor : bgColor,
             opacity: isDimmed ? 0.38 : enterAnim,
             transform: [{ translateX: shakeAnim }, { scale: enterScale }],
           },
         ]}
       >
-        {/* Subtle Row/Column Crosshair Sheen (no auto-X!) */}
+        {/* Subtle Row/Column Crosshair Border (never washes out tile colors!) */}
         {isCrosshair && !isFocused && (
           <View
             style={[
@@ -221,14 +217,10 @@ const BoardCell: React.FC<BoardCellProps> = React.memo(
           </Text>
         )}
 
-        {/* Cracked Heart Flash on Wrong Placement (reverts to empty — zero Auto-X!) */}
-        {isError && (
-          <Text style={{ fontSize: Math.max(18, Math.floor(cellSize * 0.56)) }}>
-            💔
-          </Text>
-        )}
+        {/* Chunky Bright-Orange Error X on Wrong Placement (matching Meowdoku reference!) */}
+        {isError && <TileXMark size={xSize} error />}
 
-        {/* Pure-White Rounded-Cap X Marks (or brief crisp 👍 flash when player completes a line!) */}
+        {/* Pure-White Chunky Rounded-Cap X Marks (or brief crisp 👍 flash when player completes a line!) */}
         {!isError && (mark === 'x' || mark === 'auto_x') && (
           isCelebrating ? (
             <Text style={{ fontSize: Math.max(16, Math.floor(cellSize * 0.54)) }}>
@@ -288,9 +280,9 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
   onAttemptPlaceFox,
 }) => {
   const n = puzzle.size;
-  const tileGap = n <= 6 ? 5 : n <= 8 ? 4 : 3;
+  const tileGap = n <= 6 ? 4 : n <= 8 ? 3 : 2.5;
   const tileRadius = n <= 6 ? 10 : n <= 8 ? 8 : 6;
-  const cardPadding = showCoordinates ? 8 : 11;
+  const cardPadding = showCoordinates ? 6 : 7;
   const coordGutter = showCoordinates ? 18 : 0;
 
   const availableGrid = boardSizePx - cardPadding * 2 - coordGutter;
@@ -766,13 +758,13 @@ export const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
 
 const styles = StyleSheet.create({
   boardCard: {
-    borderRadius: 22,
-    borderWidth: 1.5,
+    borderRadius: 18,
+    borderWidth: 1,
     shadowColor: '#8B6248',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    elevation: 4,
   },
   colCoordsRow: {
     flexDirection: 'row',
@@ -815,7 +807,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.45)',
     zIndex: 0,
   },
   patternSymbol: {

@@ -83,7 +83,7 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
     musicEnabled: false,
     hapticsEnabled: true,
     autoX: false,
-    crosshairHighlight: true,
+    crosshairHighlight: false,
     colorBlindMode: false,
     themeId: 'autumn',
     foxSkin: 'red',

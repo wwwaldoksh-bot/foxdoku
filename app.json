@@ -3,17 +3,18 @@
     "name": "Foxdoku",
     "slug": "foxdoku",
     "owner": "raqamyats-team",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#FAF2EC",
+    "backgroundColor": "#FAF4EE",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.foxdoku.app"
     },
     "android": {
       "package": "com.foxdoku.app",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#9333EA",
         "foregroundImage": "./assets/android-icon-foreground.png",

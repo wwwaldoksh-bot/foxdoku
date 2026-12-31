@@ -12,8 +12,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfettiBurst } from '../components/ConfettiBurst';
 import {
   BackIcon,
-  CoordsGridIcon,
-  FlameIcon,
   FoxIcon,
   FoxSilhouetteIcon,
   GlossyUndoIcon,
@@ -37,11 +35,10 @@ import {
   BoardSnapshot,
   CellCoord,
   CellMark,
-  DIFFICULTY_META,
   HintAction,
   PuzzleData,
 } from '../engine/types';
-import { formatDuration, PlayerProgress, SavedGameSession } from '../storage/progress';
+import { PlayerProgress, SavedGameSession } from '../storage/progress';
 import { CHALLENGE_LINES, pickFromSeed } from '../data/quotes';
 import { AppTheme, COLOR_BLIND_SYMBOLS } from '../theme/themes';
 import {
@@ -885,14 +882,11 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   };
 
   const boardSizePx = Math.max(
-    256,
-    Math.min(winWidth - 28, winHeight - 385, 412)
+    280,
+    Math.min(winWidth - 16, winHeight - 295, 430)
   );
 
-  const diffMeta = DIFFICULTY_META[puzzle.difficulty];
-  const challengeRate = (34 + ((puzzle.seed >>> 3) % 28) + ((puzzle.seed % 9) * 0.1)).toFixed(1);
-
-  // Sort tracker regions: solved foxes cleanly slide to the left (just like Screenshot 7!)
+  // Sort tracker regions: solved foxes cleanly slide to the left (just like reference!)
   const orderedRegions = useMemo(() => {
     const all = Array.from({ length: puzzle.size }, (_, i) => i);
     return [
@@ -915,10 +909,10 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           { paddingBottom: Math.max(insets.bottom, 16) + 12 },
         ]}
         showsVerticalScrollIndicator={false}
-        scrollEnabled={winHeight < 680}
+        scrollEnabled={winHeight < 660}
       >
         <View style={styles.wrapper}>
-          {/* ROW 1: Reference 3-Column Stat Header (Level | Score | Difficulty) */}
+          {/* ROW 1: Exact Meowdoku 2-Column Clean Header (Level | Score) */}
           <View style={styles.topRow}>
             <Pressable
               style={({ pressed }) => [
@@ -942,7 +936,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                     ? puzzle.levelNumber
                     : puzzle.mode === 'daily'
                     ? puzzle.title.replace('Daily • ', '')
-                    : `${puzzle.size}×${puzzle.size}`}
+                    : progress.currentLevel}
                 </Text>
               </View>
 
@@ -952,26 +946,13 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                   style={[
                     styles.statVal,
                     {
-                      color: scoreGreenFlash
-                        ? '#3BB82D'
-                        : displayScore > 0
-                          ? '#D97706'
-                          : theme.ink,
+                      color: scoreGreenFlash ? '#3BB82D' : '#E63B7A',
                       transform: [{ scale: scorePulseAnim }],
                     },
                   ]}
                 >
                   {displayScore}
                 </Animated.Text>
-              </View>
-
-              <View style={styles.statCol}>
-                <View style={styles.diffLabelRow}>
-                  <FlameIcon size={13} color={theme.ink} />
-                </View>
-                <Text style={[styles.statVal, { color: theme.ink }]}>
-                  {diffMeta.label}
-                </Text>
               </View>
             </View>
 
@@ -991,19 +972,12 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             </Pressable>
           </View>
 
-          {/* ROW 2: Twin White Status Pills (3 Golden Treats + Stopwatch Timer) */}
+          {/* ROW 2: Single Centered 3-Treat Lives Pill (Exact Meowdoku Layout!) */}
           <View style={styles.pillsRow}>
             <View style={[styles.statusPill, { backgroundColor: theme.surface }]}>
               {[0, 1, 2].map((i) => (
-                <TreatLifeIcon key={i} size={23} filled={i < hearts} />
+                <TreatLifeIcon key={i} size={24} filled={i < hearts} />
               ))}
-            </View>
-
-            <View style={[styles.statusPill, { backgroundColor: theme.surface }]}>
-              <Text style={{ fontSize: 15 }}>⏱️</Text>
-              <Text style={[styles.timerPillText, { color: theme.ink }]}>
-                {formatDuration(elapsedSec)}
-              </Text>
             </View>
           </View>
 
@@ -1063,7 +1037,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
               {(
                 [
                   { key: 'color', label: '1 Fox per\ncolor' },
-                  { key: 'line', label: '1 Fox per\ncolumn & row' },
+                  { key: 'line', label: '1 Fox per\ncolumn and row' },
                   { key: 'touch', label: 'Foxes cannot\ntouch' },
                 ] as const
               ).map((item) => {
@@ -1097,7 +1071,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           )}
 
           {/* ATTACHED NOTCHED FOX-SILHOUETTE TRACKER TAB + MAIN BOARD */}
-          <View style={[styles.boardAssembly, { marginTop: 8 }]}>
+          <View style={[styles.boardAssembly, { marginTop: 10 }]}>
             {/* Announcer Praise Bubble Letters (no box!) & 50% Complete! — cleanly ABOVE notched tab */}
             {praiseCallout && (
               <Animated.View
@@ -1147,7 +1121,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 const isRegionSolved = solvedRegions.has(reg);
                 const isFocused = focusedRegion === reg;
                 const col = theme.tiles[reg % theme.tiles.length];
-                const iconSize = puzzle.size >= 9 ? 20 : 23;
+                const iconSize = puzzle.size >= 9 ? 24 : 27;
                 return (
                   <Pressable
                     key={reg}
@@ -1158,7 +1132,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                     style={[
                       styles.silhouetteBtn,
                       isFocused && {
-                        transform: [{ scale: 1.22 }],
+                        transform: [{ scale: 1.2 }],
                       },
                     ]}
                   >
@@ -1243,21 +1217,19 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             </View>
           </View>
 
-          {/* BOTTOM ACTION DOCK: Exact 4 Meowdoku-Style Circular Buttons */}
+          {/* BOTTOM ACTION DOCK: Exact 4 Clean Meowdoku Circular Buttons (No text clutter, Pill Badges!) */}
           <View style={styles.bottomDock}>
             <Pressable
               style={({ pressed }) => [styles.dockItem, pressed && styles.pressed]}
               onPress={handleLocateFox}
+              accessibilityLabel="Locate Fox"
             >
               <View style={[styles.dockCircle, { backgroundColor: theme.surface }]}>
-                <FoxIcon size={35} skin={foxSkin} winking />
+                <FoxIcon size={40} skin={foxSkin} winking />
                 <View
                   style={[
                     styles.dockBadge,
-                    {
-                      backgroundColor: theme.badgeRed,
-                      borderColor: theme.surface,
-                    },
+                    { backgroundColor: theme.badgeRed },
                   ]}
                 >
                   <Text style={styles.dockBadgeText}>
@@ -1265,121 +1237,62 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                   </Text>
                 </View>
               </View>
-              <Text style={[styles.dockLabel, { color: theme.inkSoft }]}>Locate</Text>
             </Pressable>
 
             <Pressable
               style={({ pressed }) => [styles.dockItem, pressed && styles.pressed]}
               onPress={handleLightbulbHint}
+              accessibilityLabel="Hint"
             >
               <View style={[styles.dockCircle, { backgroundColor: theme.surface }]}>
-                <LightbulbIcon size={31} />
+                <LightbulbIcon size={36} />
                 <View
                   style={[
                     styles.dockBadge,
-                    {
-                      backgroundColor: theme.badgeRed,
-                      borderColor: theme.surface,
-                    },
+                    { backgroundColor: theme.badgeRed },
                   ]}
                 >
                   <Text style={styles.dockBadgeText}>{progress.hints.lantern}</Text>
                 </View>
               </View>
-              <Text style={[styles.dockLabel, { color: theme.inkSoft }]}>Hint</Text>
             </Pressable>
 
             <Pressable
               style={({ pressed }) => [styles.dockItem, pressed && styles.pressed]}
               onPress={handleClearManualXs}
+              accessibilityLabel="Clear X"
             >
               <View style={[styles.dockCircle, { backgroundColor: theme.surface }]}>
-                <SweepCritterIcon size={34} />
+                <SweepCritterIcon size={38} />
+                <View
+                  style={[
+                    styles.dockBadge,
+                    { backgroundColor: theme.badgeRed },
+                  ]}
+                >
+                  <Text style={styles.dockBadgeText}>{progress.hints.sweep}</Text>
+                </View>
               </View>
-              <Text style={[styles.dockLabel, { color: theme.inkSoft }]}>Clear X</Text>
             </Pressable>
 
             <Pressable
               style={({ pressed }) => [styles.dockItem, pressed && styles.pressed]}
               onPress={handleUndo}
+              accessibilityLabel="Undo"
             >
               <View style={[styles.dockCircle, { backgroundColor: theme.surface }]}>
-                <GlossyUndoIcon size={30} />
-                {history.length > 0 && (
-                  <View
-                    style={[
-                      styles.dockBadge,
-                      {
-                        backgroundColor: theme.badgeGreen,
-                        borderColor: theme.surface,
-                      },
-                    ]}
-                  >
-                    <Text style={styles.dockBadgeText}>{history.length}</Text>
-                  </View>
-                )}
+                <GlossyUndoIcon size={35} />
+                <View
+                  style={[
+                    styles.dockBadge,
+                    { backgroundColor: theme.badgeGreen },
+                  ]}
+                >
+                  <Text style={styles.dockBadgeText}>
+                    {history.length > 0 ? history.length : '▶'}
+                  </Text>
+                </View>
               </View>
-              <Text style={[styles.dockLabel, { color: theme.inkSoft }]}>Undo</Text>
-            </Pressable>
-          </View>
-
-          {/* Compact Helper Strip: 1-Tap Fox Mode + Coordinates Toggle */}
-          <View style={styles.subPillsRow}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.modeTogglePill,
-                {
-                  backgroundColor:
-                    inputMode === 'fox' ? theme.foxOrange : theme.surface,
-                },
-                pressed && styles.pressed,
-              ]}
-              onPress={() => {
-                playSound('tap', soundOn);
-                triggerHaptic('light', hapticsOn);
-                setInputMode((m) => (m === 'classic' ? 'fox' : 'classic'));
-              }}
-            >
-              <Text
-                style={[
-                  styles.modeToggleText,
-                  { color: inputMode === 'fox' ? '#FFFFFF' : theme.inkSoft },
-                ]}
-              >
-                {inputMode === 'fox'
-                  ? '🦊 1-Tap Fox ON'
-                  : '✕ Tap X • 2×Tap 🦊'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.coordsPill,
-                {
-                  backgroundColor: showCoordinates
-                    ? theme.foxOrange
-                    : theme.surface,
-                },
-                pressed && styles.pressed,
-              ]}
-              onPress={() => {
-                playSound('tap', soundOn);
-                triggerHaptic('light', hapticsOn);
-                setShowCoordinates((prev) => !prev);
-              }}
-            >
-              <CoordsGridIcon
-                size={14}
-                color={showCoordinates ? '#FFFFFF' : theme.inkSoft}
-              />
-              <Text
-                style={[
-                  styles.modeToggleText,
-                  { color: showCoordinates ? '#FFFFFF' : theme.inkSoft },
-                ]}
-              >
-                A1
-              </Text>
             </Pressable>
           </View>
         </View>
@@ -1397,6 +1310,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         crosshairHighlight={progress.settings.crosshairHighlight}
         colorBlindMode={progress.settings.colorBlindMode}
         inputMode={inputMode}
+        showCoordinates={showCoordinates}
         onToggleSound={onToggleSound}
         onToggleVoice={onToggleVoice}
         onToggleMusic={onToggleMusic}
@@ -1407,6 +1321,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         onToggleInputMode={() =>
           setInputMode((m) => (m === 'classic' ? 'fox' : 'classic'))
         }
+        onToggleCoordinates={() => setShowCoordinates((prev) => !prev)}
         onOpenThemes={onOpenThemes}
         onOpenHowToPlay={onOpenHelp}
         onRestart={handleRestart}
@@ -1449,13 +1364,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingHorizontal: 10,
+    paddingTop: 8,
     alignItems: 'center',
   },
   wrapper: {
     width: '100%',
-    maxWidth: 440,
+    maxWidth: 446,
     alignItems: 'center',
   },
   topRow: {
@@ -1463,12 +1378,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  topRightGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    paddingHorizontal: 4,
+    marginBottom: 8,
   },
   circleBtn: {
     width: 44,
@@ -1477,32 +1388,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#8B6248',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
   statsHeaderCenter: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-evenly',
-    paddingHorizontal: 6,
+    justifyContent: 'center',
+    gap: 36,
+    paddingHorizontal: 8,
   },
   statCol: {
     alignItems: 'center',
   },
   statLabel: {
-    fontSize: 11.5,
+    fontSize: 13.5,
     fontWeight: '700',
   },
-  diffLabelRow: {
-    height: 15,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   statVal: {
-    fontSize: 19,
+    fontSize: 22,
     fontWeight: '900',
     marginTop: 1,
     fontVariant: ['tabular-nums'],
@@ -1511,26 +1418,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-    marginBottom: 11,
+    marginBottom: 10,
   },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 999,
     shadowColor: '#8B6248',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.07,
+    shadowRadius: 6,
     elevation: 2,
-  },
-  timerPillText: {
-    fontSize: 15,
-    fontWeight: '900',
-    fontVariant: ['tabular-nums'],
   },
   rulesStrip: {
     width: '100%',
@@ -1539,11 +1440,11 @@ const styles = StyleSheet.create({
     gap: 6,
     borderRadius: 16,
     padding: 6,
-    marginBottom: 10,
+    marginBottom: 8,
     shadowColor: '#8B6248',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
     elevation: 2,
   },
   ruleBox: {
@@ -1569,20 +1470,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    flexWrap: 'wrap',
-    gap: 4,
-    paddingHorizontal: 12,
+    flexWrap: 'nowrap',
+    gap: 2.5,
+    paddingHorizontal: 10,
     paddingTop: 6,
     paddingBottom: 6,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    borderWidth: 1.5,
+    borderTopLeftRadius: 15,
+    borderTopRightRadius: 15,
+    borderWidth: 1,
     borderBottomWidth: 0,
-    marginBottom: -3,
+    marginBottom: -2,
     zIndex: 2,
   },
   silhouetteBtn: {
-    padding: 1,
+    padding: 0.5,
   },
   silWrap: {
     position: 'relative',
@@ -1594,7 +1495,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.92)',
     fontSize: 9,
     fontWeight: '900',
-    top: 6,
+    top: 7,
   },
   solvedSilWrap: {
     position: 'relative',
@@ -1703,32 +1604,12 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 5,
   },
-  subPillsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 12,
-  },
-  coordsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    shadowColor: '#8B6248',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
-  },
   toastCard: {
     width: '100%',
     borderRadius: 16,
     paddingVertical: 11,
     paddingHorizontal: 14,
-    marginBottom: 10,
+    marginBottom: 8,
     alignItems: 'center',
   },
   toastText: {
@@ -1741,7 +1622,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderWidth: 1.5,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   hintHeader: {
     flexDirection: 'row',
@@ -1793,67 +1674,46 @@ const styles = StyleSheet.create({
   boardWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 18,
+    marginBottom: 22,
   },
   bottomDock: {
     width: '100%',
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'flex-start',
+    justifyContent: 'space-evenly',
+    alignItems: 'center',
     paddingHorizontal: 4,
   },
   dockItem: {
     alignItems: 'center',
-    gap: 6,
   },
   dockCircle: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
     shadowColor: '#8B6248',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.11,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.1,
     shadowRadius: 14,
     elevation: 4,
   },
   dockBadge: {
     position: 'absolute',
-    top: -3,
-    right: -3,
-    minWidth: 22,
+    top: -4,
+    right: -7,
+    minWidth: 32,
     height: 22,
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 5,
-    borderWidth: 2,
+    paddingHorizontal: 7,
   },
   dockBadgeText: {
     color: '#FFFFFF',
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontWeight: '900',
-  },
-  dockLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  modeTogglePill: {
-    marginTop: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    shadowColor: '#8B6248',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  modeToggleText: {
-    fontSize: 11.5,
-    fontWeight: '800',
   },
   pressed: {
     opacity: 0.85,

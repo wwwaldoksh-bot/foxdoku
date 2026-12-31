@@ -362,7 +362,7 @@ export const FoxSilhouetteIcon: React.FC<{
 }> = ({ size = 24, color }) => (
   <Svg width={size} height={size} viewBox="0 0 32 32">
     <Path
-      d="M6.2 14 L5 4.8 C4.9 3.4 6.5 2.7 7.6 3.6 L13.6 8.5 C15 8.1 17 8.1 18.4 8.5 L24.4 3.6 C25.5 2.7 27.1 3.4 27 4.8 L25.8 14 C27.2 16 28 18.4 28 20.5 C28 25.8 22.8 29 16 29 C9.2 29 4 25.8 4 20.5 C4 18.4 4.8 16 6.2 14 Z"
+      d="M6.4 13.5 L4.2 3.8 C3.9 2.4 5.6 1.5 6.8 2.4 L13.4 7.8 C15 7.4 17 7.4 18.6 7.8 L25.2 2.4 C26.4 1.5 28.1 2.4 27.8 3.8 L25.6 13.5 C27.8 15.6 29.2 18.1 28.8 20.6 C28.2 24.4 22.8 28.8 16 29.5 C9.2 28.8 3.8 24.4 3.2 20.6 C2.8 18.1 4.2 15.6 6.4 13.5 Z"
       fill={color}
     />
   </Svg>
@@ -559,15 +559,16 @@ export const HeartIcon: React.FC<{ size?: number; filled?: boolean }> = ({
 /**
  * Thick rounded-cap white X SVG matching Meowdoku's clean tile X marks.
  */
-export const TileXMark: React.FC<{ size?: number; manual?: boolean }> = ({
-  size = 22,
-  manual = true,
-}) => (
+export const TileXMark: React.FC<{
+  size?: number;
+  manual?: boolean;
+  error?: boolean;
+}> = ({ size = 22, manual = true, error = false }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24">
     <Path
-      d="M6.2 6.2 L17.8 17.8 M17.8 6.2 L6.2 17.8"
-      stroke={manual ? PALETTE.xMarkManual : PALETTE.xMarkAuto}
-      strokeWidth={manual ? '3.5' : '3.0'}
+      d="M5.4 5.4 L18.6 18.6 M18.6 5.4 L5.4 18.6"
+      stroke={error ? '#FF6B35' : manual ? '#FFFFFF' : 'rgba(255, 255, 255, 0.85)'}
+      strokeWidth={error ? '5.4' : manual ? '5.2' : '4.5'}
       strokeLinecap="round"
     />
   </Svg>

@@ -24,6 +24,7 @@ type SettingsModalProps = {
   crosshairHighlight: boolean;
   colorBlindMode: boolean;
   inputMode?: InputMode;
+  showCoordinates?: boolean;
   onToggleSound: () => void;
   onToggleVoice: () => void;
   onToggleMusic: () => void;
@@ -32,6 +33,7 @@ type SettingsModalProps = {
   onToggleCrosshair: () => void;
   onToggleColorBlind: () => void;
   onToggleInputMode?: () => void;
+  onToggleCoordinates?: () => void;
   onOpenThemes: () => void;
   onOpenHowToPlay: () => void;
   onRestart?: () => void;
@@ -80,6 +82,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   crosshairHighlight,
   colorBlindMode,
   inputMode,
+  showCoordinates,
   onToggleSound,
   onToggleVoice,
   onToggleMusic,
@@ -88,6 +91,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleCrosshair,
   onToggleColorBlind,
   onToggleInputMode,
+  onToggleCoordinates,
   onOpenThemes,
   onOpenHowToPlay,
   onRestart,
@@ -373,6 +377,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           : 'Classic: Tap X, Double-tap Fox',
                         inputMode === 'fox',
                         onToggleInputMode
+                      )}
+                    {onToggleCoordinates &&
+                      showCoordinates !== undefined &&
+                      renderRowSwitch(
+                        'Board Coordinates (A1)',
+                        'Show A–J & 1–10 grid labels around the board',
+                        showCoordinates,
+                        onToggleCoordinates
                       )}
                   </View>
 

@@ -224,8 +224,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const foxSkin = progress.settings.foxSkin;
 
   const triggerPraise = useCallback(
-    (foxesFound: number): PraiseCallout => {
+    (foxesFound: number): PraiseCallout | null => {
       const callout = pickPraiseCallout(foxesFound, puzzle.size);
+      if (!callout) return null;
       setPraiseCallout(callout);
       praiseScale.setValue(0.58);
       praiseOpacity.setValue(0);
@@ -528,14 +529,14 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
       const callout = triggerPraise(totalFoxes);
 
-      // Show floating +Score, Clear! badge, and playful emoji sticker above tile
+      // Show floating +Score, Clear! badge, and playful emoji sticker (🥳 on 2nd fox like video 01:01!)
       setTilePop({
         row,
         col,
         scoreText: `+${scoreDelta}`,
         showClear: true,
-        sticker: callout.sticker,
-        key: callout.id,
+        sticker: callout ? callout.sticker : totalFoxes === 2 ? '🥳' : undefined,
+        key: callout ? callout.id : Date.now(),
       });
       if (tilePopTimerRef.current) clearTimeout(tilePopTimerRef.current);
       tilePopTimerRef.current = setTimeout(() => setTilePop(null), 920);

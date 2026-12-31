@@ -495,12 +495,11 @@ let praiseCounter = 0;
 
 export function pickPraiseCallout(
   foxesFound: number,
-  boardSize: number
-): PraiseCallout {
-  const isFinal = foxesFound >= boardSize;
-  const idx = isFinal
-    ? PRAISE_LADDER.length - 1
-    : Math.min(PRAISE_LADDER.length - 1, Math.max(0, foxesFound - 1));
+  _boardSize: number
+): PraiseCallout | null {
+  // Exact reference behavior: announcer praise starts on the 3rd fox found (never 1st or 2nd!)
+  if (foxesFound < 3) return null;
+  const idx = Math.min(PRAISE_LADDER.length - 1, foxesFound - 3);
   const tier = PRAISE_LADDER[idx];
   return {
     id: ++praiseCounter,

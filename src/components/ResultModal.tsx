@@ -1,22 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   Share,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Polyline, Stop } from 'react-native-svg';
+import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { AchievementDef } from '../engine/achievements';
 import { PuzzleData } from '../engine/types';
 import { formatDuration } from '../storage/progress';
 import { PALETTE } from '../theme/palette';
 import { analyzePaceInsight, computeBeatPercent } from '../utils/feedback';
 import { buildShareText } from '../utils/shareCard';
-import { FoxIcon, HeartIcon, LightbulbIcon, TrophyIcon } from './Icons';
+import { FoxFullBodyIcon, FoxIcon, TreatLifeIcon } from './Icons';
 
 type VictoryModalProps = {
   visible: boolean;
@@ -49,10 +48,10 @@ const FoxPaceChart: React.FC<{
         );
   const maxT = Math.max(totalSec, safeStamps[safeStamps.length - 1] ?? 1, 1);
   const maxY = Math.max(safeStamps.length, 1);
-  const w = 256;
-  const h = 76;
-  const padX = 12;
-  const padY = 10;
+  const w = 264;
+  const h = 148;
+  const padX = 18;
+  const padY = 16;
   const innerW = w - padX * 2;
   const innerH = h - padY * 2;
 
@@ -65,26 +64,53 @@ const FoxPaceChart: React.FC<{
   ];
 
   const polyStr = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-  const areaPath =
-    `M ${points[0].x.toFixed(1)} ${h - padY} ` +
-    points.map((p) => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') +
-    ` L ${points[points.length - 1].x.toFixed(1)} ${h - padY} Z`;
 
   return (
     <View style={styles.paceGraphWrap}>
       <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
-        <Defs>
-          <LinearGradient id="paceFill" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor="#F59E0B" stopOpacity="0.34" />
-            <Stop offset="100%" stopColor="#F59E0B" stopOpacity="0.02" />
-          </LinearGradient>
-        </Defs>
-        <Path d={areaPath} fill="url(#paceFill)" />
+        {[0.25, 0.5, 0.75].map((f) => (
+          <React.Fragment key={f}>
+            <Line
+              x1={padX}
+              y1={padY + innerH * f}
+              x2={w - padX}
+              y2={padY + innerH * f}
+              stroke="rgba(255,222,160,0.18)"
+              strokeWidth={1}
+            />
+            <Line
+              x1={padX + innerW * f}
+              y1={padY}
+              x2={padX + innerW * f}
+              y2={h - padY}
+              stroke="rgba(255,222,160,0.18)"
+              strokeWidth={1}
+            />
+          </React.Fragment>
+        ))}
+        <Line
+          x1={padX}
+          y1={padY}
+          x2={padX}
+          y2={h - padY}
+          stroke="#FDE68A"
+          strokeWidth={1.5}
+          opacity={0.7}
+        />
+        <Line
+          x1={padX}
+          y1={h - padY}
+          x2={w - padX}
+          y2={h - padY}
+          stroke="#FDE68A"
+          strokeWidth={1.5}
+          opacity={0.7}
+        />
         <Polyline
           points={polyStr}
           fill="none"
-          stroke="#F59E0B"
-          strokeWidth={3}
+          stroke="#FCD34D"
+          strokeWidth={3.2}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -93,8 +119,8 @@ const FoxPaceChart: React.FC<{
             key={i}
             cx={p.x}
             cy={p.y}
-            r={3.8}
-            fill="#FFFFFF"
+            r={4.2}
+            fill="#FEF08A"
             stroke="#EA580C"
             strokeWidth={2}
           />
@@ -102,7 +128,7 @@ const FoxPaceChart: React.FC<{
       </Svg>
       <View style={styles.paceAxisRow}>
         <Text style={styles.paceAxisLabel}>Start</Text>
-        <Text style={styles.paceAxisLabel}>{formatDuration(totalSec)} • Finish</Text>
+        <Text style={styles.paceAxisLabel}>Finish</Text>
       </View>
     </View>
   );
@@ -123,11 +149,28 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   onNext,
   onHome,
 }) => {
-  const isPerfect = heartsRemaining === 3;
+  const [step, setStep] = useState<'streak' | 'highlight' | 'cleared'>('highlight');
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      setStep(puzzle.mode === 'daily' ? 'streak' : 'highlight');
+      setCopied(false);
+    }
+  }, [visible, puzzle.mode]);
+
   const beatPct = computeBeatPercent(puzzle.size, elapsedSec, heartsRemaining);
   const paceInsight = analyzePaceInsight(foxTimestamps, elapsedSec);
   const todayIdx = new Date().getDay();
+  const streakCount = Math.max(1, dailyStreak);
+  const headline =
+    puzzle.mode === 'daily' ||
+    puzzle.difficulty === 'hard' ||
+    puzzle.difficulty === 'expert' ||
+    puzzle.difficulty === 'master' ||
+    puzzle.difficulty === 'grandmaster'
+      ? 'Challenge Cleared'
+      : `${puzzle.title} Complete`;
 
   const handleShare = async () => {
     const message = buildShareText({
@@ -157,143 +200,151 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
   return (
     <Modal visible={visible} transparent animationType="fade">
-      <View style={styles.backdrop}>
-        <ScrollView
-          contentContainerStyle={styles.scrollCenter}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.card}>
-            <View style={styles.foxHalo}>
-              <FoxIcon size={66} golden />
+      {step === 'streak' ? (
+        <View style={[styles.backdrop, { backgroundColor: PALETTE.bg }]}>
+          <View style={styles.streakWrap}>
+            <Text style={styles.streakTopLabel}>Daily Streak</Text>
+            <View style={styles.streakEmblemHalo}>
+              <TreatLifeIcon size={86} filled />
             </View>
+            <Text style={styles.streakBigNum}>{streakCount}</Text>
+            <Text style={styles.streakSubLabel}>Current Streak</Text>
 
-            <Text style={styles.eyebrow}>
-              {isPerfect ? 'FLAWLESS CLEAR!' : 'WELL SOLVED!'}
-            </Text>
-            <Text style={styles.title}>{puzzle.title} Complete</Text>
-
-            {/* Beat XX.X% of players! pill */}
-            <View style={styles.beatPill}>
-              <Text style={styles.beatPillText}>
-                🏆 Beat <Text style={styles.beatPillBold}>{beatPct}%</Text> of players!
-              </Text>
-            </View>
-
-            <View style={styles.statsRow}>
-              <View style={styles.statPill}>
-                <Text style={styles.statLabel}>TIME</Text>
-                <Text style={styles.statValue}>{formatDuration(elapsedSec)}</Text>
-                {isNewBest && (
-                  <View style={styles.bestBadge}>
-                    <TrophyIcon size={12} />
-                    <Text style={styles.bestText}>Best!</Text>
+            <View style={styles.weekRow}>
+              {WEEK_DAYS.map((day, idx) => {
+                const isDone =
+                  idx === todayIdx ||
+                  (idx < todayIdx && todayIdx - idx < streakCount);
+                return (
+                  <View key={day} style={styles.weekDayCol}>
+                    <Text style={styles.weekDayLabel}>{day}</Text>
+                    <View
+                      style={[
+                        styles.weekDot,
+                        isDone && styles.weekDotDone,
+                        idx === todayIdx && styles.weekDotToday,
+                      ]}
+                    >
+                      <Text style={styles.weekDotIcon}>
+                        {isDone ? '✓' : idx === 6 ? '🎁' : ''}
+                      </Text>
+                    </View>
                   </View>
-                )}
-              </View>
-
-              <View style={styles.statPill}>
-                <Text style={styles.statLabel}>SCORE</Text>
-                <Text style={[styles.statValue, { color: '#B5409C' }]}>
-                  {score > 0 ? score : puzzle.size * 1000}
-                </Text>
-                <View style={styles.heartsInline}>
-                  {[0, 1, 2].map((i) => (
-                    <HeartIcon key={i} size={15} filled={i < heartsRemaining} />
-                  ))}
-                </View>
-              </View>
+                );
+              })}
             </View>
 
-            {/* Highlight! Foxes Placed Pace Line Graph (from Meowdoku Video!) */}
-            <View style={styles.highlightCard}>
-              <View style={styles.highlightHead}>
-                <Text style={styles.highlightBadge}>✨ Highlight!</Text>
-                <Text style={styles.highlightTitle}>Foxes Placed</Text>
-              </View>
-              <FoxPaceChart
-                timestamps={foxTimestamps}
-                totalSec={elapsedSec}
-                boardSize={puzzle.size}
-              />
-              <Text style={styles.paceInsightText}>{paceInsight}</Text>
-            </View>
-
-            {/* Daily Weekly Streak Strip (SUN–SAT) */}
-            {puzzle.mode === 'daily' && (
-              <View style={styles.weekStripCard}>
-                <Text style={styles.weekStripLabel}>
-                  🔥 {Math.max(1, dailyStreak)} Day Daily Streak
-                </Text>
-                <View style={styles.weekRow}>
-                  {WEEK_DAYS.map((day, idx) => {
-                    const isDone =
-                      idx === todayIdx ||
-                      (idx < todayIdx && todayIdx - idx < dailyStreak);
-                    return (
-                      <View key={day} style={styles.weekDayCol}>
-                        <Text style={styles.weekDayLabel}>{day}</Text>
-                        <View
-                          style={[
-                            styles.weekDot,
-                            isDone && styles.weekDotDone,
-                            idx === todayIdx && styles.weekDotToday,
-                          ]}
-                        >
-                          <Text style={styles.weekDotIcon}>
-                            {isDone ? '✓' : idx === 6 ? '🎁' : ''}
-                          </Text>
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
-            {newAchievements.length > 0 && (
-              <View style={styles.achBanner}>
-                <Text style={styles.achTitle}>
-                  🏅 Unlocked:{' '}
-                  {newAchievements.map((a) => `${a.emoji} ${a.title}`).join(' • ')}
-                </Text>
-              </View>
-            )}
-
-            {earnedBonusHint && (
-              <View style={styles.rewardBanner}>
-                <LightbulbIcon size={18} />
-                <Text style={styles.rewardText}>
-                  Perfect bonus: <Text style={styles.bold}>+1 Hint</Text>
-                </Text>
-              </View>
-            )}
+            <Text style={styles.streakFooterNote}>
+              Return tomorrow. Keep your streak!
+            </Text>
 
             <Pressable
               style={({ pressed }) => [
                 styles.primaryBtn,
+                { borderRadius: 999 },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => setStep('highlight')}
+            >
+              <Text style={styles.primaryBtnText}>Continue</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : step === 'highlight' ? (
+        <Pressable
+          style={[styles.backdrop, { backgroundColor: 'rgba(16,12,10,0.8)' }]}
+          onPress={() => setStep('cleared')}
+        >
+          <View style={styles.highlightWrap}>
+            <Text style={styles.victoryTitleGold}>Highlight!</Text>
+
+            <View style={styles.caramelCard}>
+              <Text style={styles.caramelHeadTitle}>Foxes Placed</Text>
+              <Text style={styles.caramelHeadTime}>
+                ⏱️ {formatDuration(elapsedSec)}
+              </Text>
+
+              <View style={styles.espressoGridBox}>
+                <FoxPaceChart
+                  timestamps={foxTimestamps}
+                  totalSec={elapsedSec}
+                  boardSize={puzzle.size}
+                />
+              </View>
+
+              <View style={styles.caramelFooter}>
+                <FoxIcon size={40} winking />
+                <Text style={styles.caramelFooterText}>{paceInsight}</Text>
+              </View>
+            </View>
+
+            <Text style={styles.tapToContinue}>Tap to Continue</Text>
+          </View>
+        </Pressable>
+      ) : (
+        <View style={[styles.backdrop, { backgroundColor: 'rgba(16,12,10,0.84)' }]}>
+          <View style={styles.clearedWrap}>
+            <Text style={styles.victoryTitleGold}>{headline}</Text>
+
+            <View style={styles.trumpetStage}>
+              <FoxFullBodyIcon size={138} happy />
+              <Text style={styles.trumpetEmoji}>🎺</Text>
+            </View>
+
+            <Text style={styles.clearedTimeText}>
+              Time{' '}
+              <Text style={{ color: '#FDE047' }}>
+                {formatDuration(elapsedSec)}
+              </Text>
+              {isNewBest ? '  🏆 Best!' : ''}
+            </Text>
+
+            <Text style={styles.clearedBeatText}>
+              Beat <Text style={styles.clearedBeatGreen}>{beatPct}%</Text> of
+              players!
+            </Text>
+
+            <View style={styles.clearedBadgesRow}>
+              <View style={styles.clearedPill}>
+                <Text style={styles.clearedPillText}>
+                  ⭐ Score {score > 0 ? score : puzzle.size * 1000}
+                </Text>
+              </View>
+              {earnedBonusHint && (
+                <View style={styles.clearedPill}>
+                  <Text style={styles.clearedPillText}>💡 +1 Hint</Text>
+                </View>
+              )}
+              {newAchievements.map((a) => (
+                <View key={a.id} style={styles.clearedPillGreen}>
+                  <Text style={styles.clearedPillGreenText}>
+                    {a.emoji} {a.title}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { borderRadius: 999 },
                 pressed && styles.pressed,
               ]}
               onPress={onNext}
             >
-              <Text style={styles.primaryBtnText}>
-                {puzzle.mode === 'journey'
-                  ? `Next: Level ${(puzzle.levelNumber ?? 1) + 1}`
-                  : puzzle.mode === 'daily'
-                    ? 'Continue Journey'
-                    : 'Next Puzzle'}
-              </Text>
+              <Text style={styles.primaryBtnText}>Continue</Text>
             </Pressable>
 
             <View style={styles.bottomRow}>
               <Pressable
                 style={({ pressed }) => [
                   styles.halfBtn,
-                  styles.shareBtn,
+                  styles.darkSubBtn,
                   pressed && styles.pressed,
                 ]}
                 onPress={handleShare}
               >
-                <Text style={styles.shareBtnText}>
+                <Text style={styles.darkSubBtnText}>
                   {copied ? '✓ Copied!' : '📤 Share Result'}
                 </Text>
               </Pressable>
@@ -301,17 +352,17 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               <Pressable
                 style={({ pressed }) => [
                   styles.halfBtn,
-                  styles.secondaryBtn,
+                  styles.darkSubBtn,
                   pressed && styles.pressed,
                 ]}
                 onPress={onHome}
               >
-                <Text style={styles.secondaryBtnText}>Home</Text>
+                <Text style={styles.darkSubBtnText}>Home</Text>
               </Pressable>
             </View>
           </View>
-        </ScrollView>
-      </View>
+        </View>
+      )}
     </Modal>
   );
 };
@@ -645,64 +696,223 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   paceAxisLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#B45309',
-  },
-  paceInsightText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#78350F',
-    textAlign: 'center',
-    marginTop: 6,
-  },
-  weekStripCard: {
-    width: '100%',
-    backgroundColor: PALETTE.bg,
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    marginBottom: 12,
-    alignItems: 'center',
-  },
-  weekStripLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
-    color: PALETTE.ink,
-    marginBottom: 8,
+    color: '#FDE68A',
   },
   weekRow: {
     width: '100%',
     flexDirection: 'row',
     justifyContent: 'space-between',
+    marginBottom: 18,
   },
   weekDayCol: {
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
   weekDayLabel: {
-    fontSize: 9,
+    fontSize: 10.5,
     fontWeight: '800',
     color: PALETTE.inkMuted,
   },
   weekDot: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: '#EAE0D6',
     alignItems: 'center',
     justifyContent: 'center',
   },
   weekDotDone: {
-    backgroundColor: '#56CF32',
+    backgroundColor: '#F5A623',
   },
   weekDotToday: {
-    borderWidth: 2,
-    borderColor: '#F59E0B',
+    borderWidth: 2.5,
+    borderColor: '#FDE047',
   },
   weekDotIcon: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '900',
     color: '#FFFFFF',
+  },
+  streakWrap: {
+    width: '100%',
+    maxWidth: 360,
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  streakTopLabel: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: PALETTE.inkSoft,
+    marginBottom: 18,
+  },
+  streakEmblemHalo: {
+    width: 126,
+    height: 126,
+    borderRadius: 63,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  streakBigNum: {
+    fontSize: 54,
+    fontWeight: '900',
+    color: '#E67E17',
+    lineHeight: 58,
+  },
+  streakSubLabel: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: PALETTE.inkSoft,
+    marginBottom: 24,
+  },
+  streakFooterNote: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: PALETTE.inkMuted,
+    marginBottom: 22,
+  },
+  highlightWrap: {
+    width: '100%',
+    maxWidth: 346,
+    alignItems: 'center',
+  },
+  victoryTitleGold: {
+    fontSize: 30,
+    fontWeight: '900',
+    color: '#FDE047',
+    textShadowColor: '#B45309',
+    textShadowOffset: { width: 0, height: 3 },
+    textShadowRadius: 6,
+    marginBottom: 14,
+    textAlign: 'center',
+  },
+  caramelCard: {
+    width: '100%',
+    backgroundColor: '#C4731E',
+    borderColor: '#F7C167',
+    borderWidth: 3,
+    borderRadius: 26,
+    overflow: 'hidden',
+    alignItems: 'center',
+    paddingTop: 14,
+  },
+  caramelHeadTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  caramelHeadTime: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#FEF3C7',
+    marginTop: 2,
+    marginBottom: 10,
+  },
+  espressoGridBox: {
+    width: '92%',
+    backgroundColor: '#7C4310',
+    borderColor: '#9A5518',
+    borderWidth: 2,
+    borderRadius: 18,
+    paddingVertical: 8,
+    marginBottom: 12,
+    alignItems: 'center',
+  },
+  caramelFooter: {
+    width: '100%',
+    backgroundColor: '#6B380C',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  caramelFooterText: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#FEF3C7',
+    lineHeight: 19,
+  },
+  tapToContinue: {
+    marginTop: 18,
+    fontSize: 14,
+    fontWeight: '800',
+    color: 'rgba(255,255,255,0.86)',
+  },
+  clearedWrap: {
+    width: '100%',
+    maxWidth: 350,
+    alignItems: 'center',
+    paddingHorizontal: 12,
+  },
+  trumpetStage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 8,
+  },
+  trumpetEmoji: {
+    fontSize: 42,
+    marginLeft: -16,
+    marginTop: -12,
+  },
+  clearedTimeText: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    marginTop: 6,
+  },
+  clearedBeatText: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginTop: 6,
+    marginBottom: 14,
+  },
+  clearedBeatGreen: {
+    color: '#4ADE80',
+    fontWeight: '900',
+  },
+  clearedBadgesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 18,
+  },
+  clearedPill: {
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  clearedPillText: {
+    color: '#FEF3C7',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  clearedPillGreen: {
+    backgroundColor: 'rgba(74,222,128,0.22)',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  clearedPillGreenText: {
+    color: '#86EFAC',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  darkSubBtn: {
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 999,
+  },
+  darkSubBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '800',
   },
 });

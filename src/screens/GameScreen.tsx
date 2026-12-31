@@ -936,8 +936,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           )}
 
           {/* ATTACHED NOTCHED FOX-SILHOUETTE TRACKER TAB + MAIN BOARD */}
-          <View style={styles.boardAssembly}>
-            {/* Announcer Praise Bubble & 50% Complete! Milestone — cleanly ABOVE notched tab (never covers grid!) */}
+          <View style={[styles.boardAssembly, { marginTop: 8 }]}>
+            {/* Announcer Praise Bubble Letters (no box!) & 50% Complete! — cleanly ABOVE notched tab */}
             {praiseCallout && (
               <Animated.View
                 pointerEvents="none"
@@ -952,24 +952,22 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                   },
                 ]}
               >
-                <View
+                <Text
                   style={[
-                    styles.praiseBubblePill,
-                    {
-                      backgroundColor: praiseCallout.color,
-                      borderBottomColor: praiseCallout.shadowColor,
-                    },
+                    styles.praiseBubbleText,
+                    { color: praiseCallout.color },
                   ]}
                 >
-                  <Text style={styles.praiseBubbleText}>{praiseCallout.text}</Text>
-                </View>
+                  {praiseCallout.text}
+                </Text>
               </Animated.View>
             )}
 
             {halfwayBanner && !praiseCallout && (
               <View pointerEvents="none" style={styles.halfwayBadgeWrap}>
                 <View style={styles.halfwayBadge}>
-                  <FoxIcon size={18} skin={foxSkin} />
+                  <FoxIcon size={22} skin={foxSkin} />
+                  <FoxIcon size={22} skin={foxSkin} winking />
                   <Text style={styles.halfwayBadgeText}>50% Complete!</Text>
                 </View>
               </View>
@@ -1052,7 +1050,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 onAttemptPlaceFox={handleAttemptPlaceFox}
               />
 
-              {/* Transient Challenge / Win Streak Banner (matching Screenshots 4 & 9) */}
+              {/* Transient Challenge / Win Streak Banner (matching video 00:15!) */}
               {introBanner === 'challenge' && (
                 <Pressable
                   style={styles.challengeOverlay}
@@ -1060,10 +1058,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 >
                   <Text style={styles.challengeTitle}>🎯 Challenge</Text>
                   <Text style={styles.challengeBody}>
-                    <Text style={{ color: '#FDE047', fontWeight: '900' }}>
-                      {challengeRate}%
-                    </Text>{' '}
-                    of players cleared it on their first try. You could be next.
+                    This challenge was made for a legendary mind.
                   </Text>
                 </Pressable>
               )}
@@ -1510,28 +1505,17 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    top: -34,
+    top: -36,
     alignItems: 'center',
     zIndex: 20,
   },
-  praiseBubblePill: {
-    paddingHorizontal: 18,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
-    borderBottomWidth: 4,
-    shadowColor: '#1E1410',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-    elevation: 8,
-  },
   praiseBubbleText: {
-    color: '#FFFFFF',
-    fontSize: 18,
+    fontSize: 28,
     fontWeight: '900',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
+    textShadowColor: '#FFFFFF',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 6,
   },
   halfwayBadgeWrap: {
     position: 'absolute',
@@ -1545,22 +1529,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#FEF3C7',
-    borderColor: '#F59E0B',
-    borderWidth: 1.5,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 3,
-    shadowColor: '#92400E',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.16,
-    shadowRadius: 6,
-    elevation: 4,
   },
   halfwayBadgeText: {
-    color: '#B45309',
-    fontSize: 12,
+    color: '#F59E0B',
+    fontSize: 18,
     fontWeight: '900',
+    textShadowColor: '#FFFFFF',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 5,
   },
   subPillsRow: {
     flexDirection: 'row',

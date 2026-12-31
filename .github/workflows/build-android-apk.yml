@@ -4,7 +4,13 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - '.github/workflows/publish-release.yml'
+      - 'README.md'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-android-apk:
@@ -66,3 +72,16 @@ jobs:
           name: Foxdoku-Android-APK
           path: Foxdoku-Android.apk
           retention-days: 30
+
+      - name: Publish Direct APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest Foxdoku-Android.apk --clobber
+          else
+            gh release create latest Foxdoku-Android.apk \
+              --title "Foxdoku Android APK (Latest)" \
+              --notes "Direct standalone Android APK build for Foxdoku."
+          fi
+

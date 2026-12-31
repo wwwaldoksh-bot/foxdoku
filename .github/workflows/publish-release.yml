@@ -1,0 +1,39 @@
+name: Publish Existing APK to Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'GitHub Actions run ID containing Foxdoku-Android-APK'
+        required: true
+        default: '52959242360'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish-apk:
+    name: Publish Direct APK Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download built APK artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run download "${{ inputs.run_id }}" --repo "${{ github.repository }}" --name Foxdoku-Android-APK --dir ./apk
+          ls -lh ./apk/Foxdoku-Android.apk
+
+      - name: Publish to GitHub Release (latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload latest ./apk/Foxdoku-Android.apk --repo "${{ github.repository }}" --clobber
+          else
+            gh release create latest ./apk/Foxdoku-Android.apk \
+              --repo "${{ github.repository }}" \
+              --title "Foxdoku Android APK (Latest)" \
+              --notes "Direct standalone Android APK for Foxdoku (new bold icon, cheering announcer voices from 3rd fox, 40 original wisdom quotes, upgraded Settings, 3-step victory sequence)."
+          fi

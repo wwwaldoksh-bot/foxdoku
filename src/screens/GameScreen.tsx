@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -42,7 +43,13 @@ import {
 } from '../engine/types';
 import { formatDuration, PlayerProgress, SavedGameSession } from '../storage/progress';
 import { AppTheme, COLOR_BLIND_SYMBOLS } from '../theme/themes';
-import { playSound, triggerHaptic } from '../utils/feedback';
+import {
+  pickPraiseCallout,
+  playSound,
+  PraiseCallout,
+  speakPraise,
+  triggerHaptic,
+} from '../utils/feedback';
 
 type ViolatedRule = 'color' | 'line' | 'touch' | null;
 
@@ -54,6 +61,7 @@ type GameScreenProps = {
   onNextPuzzle: () => void;
   onSaveSession: (session: SavedGameSession | null) => void;
   onToggleSound: () => void;
+  onToggleVoice: () => void;
   onToggleMusic: () => void;
   onToggleAutoX: () => void;
   onToggleCrosshair: () => void;
@@ -145,6 +153,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   onNextPuzzle,
   onSaveSession,
   onToggleSound,
+  onToggleVoice,
   onToggleMusic,
   onToggleAutoX,
   onToggleCrosshair,
@@ -196,11 +205,59 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const [showGameOver, setShowGameOver] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [introBanner, setIntroBanner] = useState<'challenge' | 'streak' | null>(null);
+  const [praiseCallout, setPraiseCallout] = useState<PraiseCallout | null>(null);
+  const praiseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const praiseScale = useRef(new Animated.Value(0.6)).current;
+  const praiseOpacity = useRef(new Animated.Value(0)).current;
+  const praiseLift = useRef(new Animated.Value(12)).current;
 
   const soundOn = progress.settings.soundEnabled;
+  const voiceOn = progress.settings.voiceEnabled;
   const hapticsOn = progress.settings.hapticsEnabled;
   const autoXOn = progress.settings.autoX;
   const foxSkin = progress.settings.foxSkin;
+
+  const triggerPraise = useCallback(
+    (foxesFound: number) => {
+      const callout = pickPraiseCallout(foxesFound, puzzle.size);
+      setPraiseCallout(callout);
+      praiseScale.setValue(0.58);
+      praiseOpacity.setValue(0);
+      praiseLift.setValue(14);
+      Animated.parallel([
+        Animated.spring(praiseScale, {
+          toValue: 1,
+          friction: 5,
+          tension: 180,
+          useNativeDriver: true,
+        }),
+        Animated.timing(praiseOpacity, {
+          toValue: 1,
+          duration: 130,
+          useNativeDriver: true,
+        }),
+        Animated.timing(praiseLift, {
+          toValue: -14,
+          duration: 820,
+          useNativeDriver: true,
+        }),
+      ]).start();
+
+      if (praiseTimerRef.current) clearTimeout(praiseTimerRef.current);
+      praiseTimerRef.current = setTimeout(() => {
+        Animated.timing(praiseOpacity, {
+          toValue: 0,
+          duration: 210,
+          useNativeDriver: true,
+        }).start(() => setPraiseCallout(null));
+      }, 760);
+
+      setTimeout(() => {
+        speakPraise(callout.text, voiceOn);
+      }, 150);
+    },
+    [praiseLift, praiseOpacity, praiseScale, puzzle.size, voiceOn]
+  );
 
   const boardRef = useRef(board);
   boardRef.current = board;
@@ -448,6 +505,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           if (nextBoard[r][c] === 'fox') totalFoxes++;
         }
       }
+
+      triggerPraise(totalFoxes);
 
       if (totalFoxes === puzzle.size) {
         const allRevealed = Array.from({ length: puzzle.size }, () =>
@@ -930,6 +989,35 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                   </Text>
                 </Pressable>
               )}
+
+              {/* Juicy Spoken + Visual Praise Callout (non-blocking) */}
+              {praiseCallout && (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.praiseFloatWrap,
+                    {
+                      opacity: praiseOpacity,
+                      transform: [
+                        { translateY: praiseLift },
+                        { scale: praiseScale },
+                      ],
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.praisePill,
+                      {
+                        backgroundColor: praiseCallout.color,
+                        borderBottomColor: praiseCallout.shadowColor,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.praiseText}>✨ {praiseCallout.text} ✨</Text>
+                  </View>
+                </Animated.View>
+              )}
             </View>
           </View>
 
@@ -1080,12 +1168,14 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         theme={theme}
         foxSkin={foxSkin}
         soundEnabled={soundOn}
+        voiceEnabled={voiceOn}
         musicEnabled={progress.settings.musicEnabled}
         autoX={autoXOn}
         crosshairHighlight={progress.settings.crosshairHighlight}
         colorBlindMode={progress.settings.colorBlindMode}
         inputMode={inputMode}
         onToggleSound={onToggleSound}
+        onToggleVoice={onToggleVoice}
         onToggleMusic={onToggleMusic}
         onToggleAutoX={onToggleAutoX}
         onToggleCrosshair={onToggleCrosshair}
@@ -1349,6 +1439,33 @@ const styles = StyleSheet.create({
     color: '#FDE68A',
     fontSize: 22,
     fontWeight: '900',
+  },
+  praiseFloatWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: '34%',
+    alignItems: 'center',
+    zIndex: 14,
+  },
+  praisePill: {
+    paddingHorizontal: 22,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 2.5,
+    borderColor: '#FFFFFF',
+    borderBottomWidth: 4,
+    shadowColor: '#1E1410',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    elevation: 8,
+  },
+  praiseText: {
+    color: '#FFFFFF',
+    fontSize: 21,
+    fontWeight: '900',
+    letterSpacing: 0.5,
   },
   subPillsRow: {
     flexDirection: 'row',

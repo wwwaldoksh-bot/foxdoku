@@ -49,6 +49,7 @@ export type PlayerProgress = {
   };
   settings: {
     soundEnabled: boolean;
+    voiceEnabled: boolean;
     musicEnabled: boolean;
     hapticsEnabled: boolean;
     autoX: boolean;
@@ -78,6 +79,7 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
   },
   settings: {
     soundEnabled: true,
+    voiceEnabled: true,
     musicEnabled: false,
     hapticsEnabled: true,
     autoX: false,

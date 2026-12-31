@@ -146,6 +146,13 @@ export default function App() {
     });
   }, [updateProgress]);
 
+  const handleToggleVoice = useCallback(() => {
+    updateProgress((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, voiceEnabled: !prev.settings.voiceEnabled },
+    }));
+  }, [updateProgress]);
+
   const handleToggleMusic = useCallback(() => {
     updateProgress((prev) => ({
       ...prev,
@@ -383,6 +390,7 @@ export default function App() {
           onNextPuzzle={handleNextPuzzle}
           onSaveSession={handleSaveSession}
           onToggleSound={handleToggleSound}
+          onToggleVoice={handleToggleVoice}
           onToggleMusic={handleToggleMusic}
           onToggleAutoX={handleToggleAutoX}
           onToggleCrosshair={handleToggleCrosshair}
@@ -403,6 +411,7 @@ export default function App() {
           onOpenThemes={() => setShowThemes(true)}
           onStartPractice={handleStartPractice}
           onToggleSound={handleToggleSound}
+          onToggleVoice={handleToggleVoice}
           onToggleMusic={handleToggleMusic}
           onToggleAutoX={handleToggleAutoX}
           onToggleCrosshair={handleToggleCrosshair}

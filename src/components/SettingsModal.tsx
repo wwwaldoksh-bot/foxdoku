@@ -8,12 +8,14 @@ type SettingsModalProps = {
   theme: AppTheme;
   foxSkin: FoxSkinId;
   soundEnabled: boolean;
+  voiceEnabled: boolean;
   musicEnabled: boolean;
   autoX: boolean;
   crosshairHighlight: boolean;
   colorBlindMode: boolean;
   inputMode?: InputMode;
   onToggleSound: () => void;
+  onToggleVoice: () => void;
   onToggleMusic: () => void;
   onToggleAutoX: () => void;
   onToggleCrosshair: () => void;
@@ -29,12 +31,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   visible,
   theme,
   soundEnabled,
+  voiceEnabled,
   musicEnabled,
   autoX,
   crosshairHighlight,
   colorBlindMode,
   inputMode,
   onToggleSound,
+  onToggleVoice,
   onToggleMusic,
   onToggleAutoX,
   onToggleCrosshair,
@@ -130,11 +134,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             contentContainerStyle={styles.body}
             showsVerticalScrollIndicator={false}
           >
-            {/* 4-Card Icon Toggle Row (Music, SFX, Crosshair Focus, Pattern Mode) */}
+            {/* 4-Card Icon Toggle Row matching Meowdoku: Music, SFX, Spoken Voice, Patterns */}
             <View style={styles.iconRow}>
               {renderTileCard('🎵', 'Zen Music', musicEnabled, onToggleMusic)}
               {renderTileCard('🔊', 'Fox SFX', soundEnabled, onToggleSound)}
-              {renderTileCard('✨', 'Focus', crosshairHighlight, onToggleCrosshair)}
+              {renderTileCard('🗣️', 'Voice Praise', voiceEnabled, onToggleVoice)}
               {renderTileCard('🧩', 'Patterns', colorBlindMode, onToggleColorBlind)}
             </View>
 
@@ -144,6 +148,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 'Distinct shapes (● ▲ ■ ★) on every color',
                 colorBlindMode,
                 onToggleColorBlind
+              )}
+              {renderRowSwitch(
+                'Row & Column Focus',
+                'Subtle glow along tapped row & col (no auto-X)',
+                crosshairHighlight,
+                onToggleCrosshair
               )}
               {renderRowSwitch(
                 'Auto-X Assist',

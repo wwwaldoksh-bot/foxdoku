@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import type { AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import * as Speech from 'expo-speech';
 
 export type SoundKind = 'x' | 'erase' | 'fox' | 'error' | 'hint' | 'win' | 'tap';
 
@@ -453,3 +454,91 @@ export function setZenMusicEnabled(enabled: boolean): void {
     // Graceful no-op
   }
 }
+
+// ============================================================================
+// ENTHUSIASTIC ENGLISH PRAISE CALLOUTS (Spoken Aloud + Visual Pop-Up!)
+// ============================================================================
+export type PraiseCallout = {
+  id: number;
+  text: string;
+  color: string;
+  shadowColor: string;
+};
+
+const PRAISE_TIERS: readonly {
+  words: readonly string[];
+  color: string;
+  shadowColor: string;
+}[] = [
+  { words: ['Good!', 'Nice!', 'Clever!'], color: '#22C55E', shadowColor: '#15803D' },
+  { words: ['Great!', 'Exciting!', 'Sweet!'], color: '#0EA5E9', shadowColor: '#0369A1' },
+  { words: ['Awesome!', 'Brilliant!', 'Fantastic!'], color: '#F97316', shadowColor: '#C2410C' },
+  { words: ['Amazing!', 'Incredible!', 'Superb!'], color: '#D946EF', shadowColor: '#A21CAF' },
+  {
+    words: ['Extraordinary!', 'Magnificent!', 'Unbelievable!', 'Phenomenal!'],
+    color: '#F59E0B',
+    shadowColor: '#B45309',
+  },
+];
+
+let praiseCounter = 0;
+
+export function pickPraiseCallout(
+  foxesFound: number,
+  boardSize: number
+): PraiseCallout {
+  const isFinal = foxesFound >= boardSize;
+  const tierIdx = isFinal
+    ? PRAISE_TIERS.length - 1
+    : Math.min(PRAISE_TIERS.length - 1, Math.max(0, foxesFound - 1));
+  const tier = PRAISE_TIERS[tierIdx];
+  const word = tier.words[Math.floor(Math.random() * tier.words.length)];
+  return {
+    id: ++praiseCounter,
+    text: word,
+    color: tier.color,
+    shadowColor: tier.shadowColor,
+  };
+}
+
+export function speakPraise(text: string, enabled: boolean): void {
+  if (!enabled) return;
+  const clean = text.replace(/!/g, '');
+
+  if (Platform.OS === 'web') {
+    try {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = 'en-US';
+      utter.pitch = 1.14;
+      utter.rate = 1.06;
+      utter.volume = 0.95;
+      const voices = synth.getVoices();
+      const preferred =
+        voices.find(
+          (v) =>
+            v.lang.startsWith('en') &&
+            /google|samantha|aria|jenny|natural|enhanced/i.test(v.name)
+        ) ?? voices.find((v) => v.lang.startsWith('en'));
+      if (preferred) utter.voice = preferred;
+      synth.speak(utter);
+    } catch {
+      // Ignore speech errors on restricted browsers
+    }
+    return;
+  }
+
+  try {
+    Speech.stop();
+    Speech.speak(clean, {
+      language: 'en-US',
+      pitch: 1.14,
+      rate: 1.04,
+    });
+  } catch {
+    // Graceful no-op
+  }
+}
+

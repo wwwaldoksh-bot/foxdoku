@@ -27,6 +27,7 @@ type HomeScreenProps = {
   onOpenThemes: () => void;
   onStartPractice: (difficulty: Difficulty, hasMystery: boolean) => void;
   onToggleSound: () => void;
+  onToggleVoice: () => void;
   onToggleMusic: () => void;
   onToggleAutoX: () => void;
   onToggleCrosshair: () => void;
@@ -70,6 +71,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenThemes,
   onStartPractice,
   onToggleSound,
+  onToggleVoice,
   onToggleMusic,
   onToggleAutoX,
   onToggleCrosshair,
@@ -414,11 +416,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         theme={theme}
         foxSkin={foxSkin}
         soundEnabled={progress.settings.soundEnabled}
+        voiceEnabled={progress.settings.voiceEnabled}
         musicEnabled={progress.settings.musicEnabled}
         autoX={progress.settings.autoX}
         crosshairHighlight={progress.settings.crosshairHighlight}
         colorBlindMode={progress.settings.colorBlindMode}
         onToggleSound={onToggleSound}
+        onToggleVoice={onToggleVoice}
         onToggleMusic={onToggleMusic}
         onToggleAutoX={onToggleAutoX}
         onToggleCrosshair={onToggleCrosshair}

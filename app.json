@@ -15,7 +15,7 @@
     "android": {
       "package": "com.foxdoku.app",
       "adaptiveIcon": {
-        "backgroundColor": "#FAF5EC",
+        "backgroundColor": "#9333EA",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

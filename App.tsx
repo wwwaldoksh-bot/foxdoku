@@ -163,6 +163,16 @@ export default function App() {
     }));
   }, [updateProgress]);
 
+  const handleToggleHaptics = useCallback(() => {
+    updateProgress((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        hapticsEnabled: !prev.settings.hapticsEnabled,
+      },
+    }));
+  }, [updateProgress]);
+
   const handleToggleAutoX = useCallback(() => {
     updateProgress((prev) => ({
       ...prev,
@@ -392,6 +402,7 @@ export default function App() {
           onToggleSound={handleToggleSound}
           onToggleVoice={handleToggleVoice}
           onToggleMusic={handleToggleMusic}
+          onToggleHaptics={handleToggleHaptics}
           onToggleAutoX={handleToggleAutoX}
           onToggleCrosshair={handleToggleCrosshair}
           onToggleColorBlind={handleToggleColorBlind}
@@ -413,6 +424,7 @@ export default function App() {
           onToggleSound={handleToggleSound}
           onToggleVoice={handleToggleVoice}
           onToggleMusic={handleToggleMusic}
+          onToggleHaptics={handleToggleHaptics}
           onToggleAutoX={handleToggleAutoX}
           onToggleCrosshair={handleToggleCrosshair}
           onToggleColorBlind={handleToggleColorBlind}

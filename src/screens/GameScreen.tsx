@@ -64,6 +64,7 @@ type GameScreenProps = {
   onToggleSound: () => void;
   onToggleVoice: () => void;
   onToggleMusic: () => void;
+  onToggleHaptics: () => void;
   onToggleAutoX: () => void;
   onToggleCrosshair: () => void;
   onToggleColorBlind: () => void;
@@ -156,6 +157,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   onToggleSound,
   onToggleVoice,
   onToggleMusic,
+  onToggleHaptics,
   onToggleAutoX,
   onToggleCrosshair,
   onToggleColorBlind,
@@ -1231,6 +1233,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         soundEnabled={soundOn}
         voiceEnabled={voiceOn}
         musicEnabled={progress.settings.musicEnabled}
+        hapticsEnabled={hapticsOn}
         autoX={autoXOn}
         crosshairHighlight={progress.settings.crosshairHighlight}
         colorBlindMode={progress.settings.colorBlindMode}
@@ -1238,6 +1241,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         onToggleSound={onToggleSound}
         onToggleVoice={onToggleVoice}
         onToggleMusic={onToggleMusic}
+        onToggleHaptics={onToggleHaptics}
         onToggleAutoX={onToggleAutoX}
         onToggleCrosshair={onToggleCrosshair}
         onToggleColorBlind={onToggleColorBlind}

@@ -1,5 +1,14 @@
-import React from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import {
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { AppTheme, FoxSkinId } from '../theme/themes';
 import { InputMode } from './PuzzleBoard';
 
@@ -10,6 +19,7 @@ type SettingsModalProps = {
   soundEnabled: boolean;
   voiceEnabled: boolean;
   musicEnabled: boolean;
+  hapticsEnabled?: boolean;
   autoX: boolean;
   crosshairHighlight: boolean;
   colorBlindMode: boolean;
@@ -17,6 +27,7 @@ type SettingsModalProps = {
   onToggleSound: () => void;
   onToggleVoice: () => void;
   onToggleMusic: () => void;
+  onToggleHaptics?: () => void;
   onToggleAutoX: () => void;
   onToggleCrosshair: () => void;
   onToggleColorBlind: () => void;
@@ -27,12 +38,44 @@ type SettingsModalProps = {
   onClose: () => void;
 };
 
+type LegalDoc = 'licenses' | 'terms' | 'privacy' | null;
+
+const LEGAL_DOCS: Record<Exclude<LegalDoc, null>, { title: string; body: string }> = {
+  licenses: {
+    title: 'Open Source Licenses',
+    body:
+      'Foxdoku is built with open-source libraries including:\n\n' +
+      '• React & React Native (MIT License)\n' +
+      '• Expo SDK, expo-audio, expo-haptics, expo-splash-screen (MIT License)\n' +
+      '• react-native-svg (MIT License)\n' +
+      '• @react-native-async-storage/async-storage (MIT License)\n' +
+      '• react-native-safe-area-context (MIT License)\n\n' +
+      'All game logic, artwork, puzzles, and sound design in Foxdoku are original.',
+  },
+  terms: {
+    title: 'Terms of Service',
+    body:
+      'Foxdoku is provided for personal, non-commercial entertainment. ' +
+      'All puzzles run 100% offline with zero ads and zero mandatory accounts. ' +
+      'Your progress is stored locally on your device.',
+  },
+  privacy: {
+    title: 'Privacy Policy',
+    body:
+      'Foxdoku collects ZERO personal data.\n\n' +
+      '• No ads, no third-party tracking SDKs, no analytics.\n' +
+      '• No microphone, camera, or location permissions.\n' +
+      '• All game progress, streaks, and settings stay privately on your device.',
+  },
+};
+
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   visible,
   theme,
   soundEnabled,
   voiceEnabled,
   musicEnabled,
+  hapticsEnabled = true,
   autoX,
   crosshairHighlight,
   colorBlindMode,
@@ -40,6 +83,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleSound,
   onToggleVoice,
   onToggleMusic,
+  onToggleHaptics,
   onToggleAutoX,
   onToggleCrosshair,
   onToggleColorBlind,
@@ -49,6 +93,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onRestart,
   onClose,
 }) => {
+  const [legalDoc, setLegalDoc] = useState<LegalDoc>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const isHomeSettings = !onRestart;
+
+  const handleShareApp = async () => {
+    const message =
+      '🦊 Try Foxdoku — a cozy, pure-logic puzzle game! Place 1 Fox per color, row & column without touching. Zero ads, 100% offline!';
+    if (Platform.OS === 'web') {
+      try {
+        await navigator.clipboard?.writeText(message);
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    try {
+      await Share.share({ message });
+    } catch {
+      // user dismissed
+    }
+  };
+
   const renderOnOffPill = (active: boolean) => (
     <View
       style={[
@@ -117,112 +183,252 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           style={[styles.card, { backgroundColor: theme.surface }]}
           onPress={(e) => e.stopPropagation()}
         >
-          {/* Warm cream header band matching Meowdoku Settings */}
+          {/* Warm cream header band matching reference Settings */}
           <View style={[styles.headerBand, { backgroundColor: theme.bg }]}>
             <View style={{ width: 32 }} />
-            <Text style={[styles.title, { color: theme.ink }]}>Settings</Text>
+            <Text style={[styles.title, { color: theme.ink }]}>
+              {legalDoc ? LEGAL_DOCS[legalDoc].title : 'Settings'}
+            </Text>
             <Pressable
               style={styles.closeBtn}
-              onPress={onClose}
+              onPress={() => (legalDoc ? setLegalDoc(null) : onClose())}
               accessibilityLabel="Close Settings"
             >
               <Text style={[styles.closeText, { color: theme.inkSoft }]}>✕</Text>
             </Pressable>
           </View>
 
-          <ScrollView
-            contentContainerStyle={styles.body}
-            showsVerticalScrollIndicator={false}
-          >
-            {/* 4-Card Icon Toggle Row matching Meowdoku: Music, SFX, Spoken Voice, Patterns */}
-            <View style={styles.iconRow}>
-              {renderTileCard('🎵', 'Zen Music', musicEnabled, onToggleMusic)}
-              {renderTileCard('🔊', 'Fox SFX', soundEnabled, onToggleSound)}
-              {renderTileCard('🗣️', 'Voice Praise', voiceEnabled, onToggleVoice)}
-              {renderTileCard('🧩', 'Patterns', colorBlindMode, onToggleColorBlind)}
-            </View>
-
-            <View style={styles.rowsStack}>
-              {renderRowSwitch(
-                'Pattern Mode',
-                'Distinct shapes (● ▲ ■ ★) on every color',
-                colorBlindMode,
-                onToggleColorBlind
-              )}
-              {renderRowSwitch(
-                'Row & Column Focus',
-                'Subtle glow along tapped row & col (no auto-X)',
-                crosshairHighlight,
-                onToggleCrosshair
-              )}
-              {renderRowSwitch(
-                'Auto-X Assist',
-                'Optional: auto-cross around placed foxes',
-                autoX,
-                onToggleAutoX
-              )}
-              {onToggleInputMode && inputMode !== undefined &&
-                renderRowSwitch(
-                  '1-Tap Fox Mode',
-                  inputMode === 'fox'
-                    ? 'Single tap places Fox'
-                    : 'Classic: Tap X, Double-tap Fox',
-                  inputMode === 'fox',
-                  onToggleInputMode
-                )}
-            </View>
-
-            {/* Reference Outline Pill + Glossy Orange Action Pill */}
-            <View style={styles.actionsStack}>
+          {legalDoc ? (
+            <ScrollView
+              contentContainerStyle={styles.body}
+              showsVerticalScrollIndicator={false}
+            >
+              <Text style={[styles.legalBodyText, { color: theme.inkSoft }]}>
+                {LEGAL_DOCS[legalDoc].body}
+              </Text>
               <Pressable
                 style={({ pressed }) => [
                   styles.outlinePillBtn,
-                  { borderColor: theme.foxOrange, backgroundColor: theme.surface },
+                  { borderColor: '#B86E2E', backgroundColor: theme.surface },
                   pressed && styles.pressed,
                 ]}
-                onPress={() => {
-                  onClose();
-                  onOpenThemes();
-                }}
+                onPress={() => setLegalDoc(null)}
               >
-                <Text style={[styles.outlinePillText, { color: theme.foxOrange }]}>
-                  🎨 Themes & Fox Skins
+                <Text style={[styles.outlinePillText, { color: '#B86E2E' }]}>
+                  Back to Settings
                 </Text>
               </Pressable>
+            </ScrollView>
+          ) : (
+            <ScrollView
+              contentContainerStyle={styles.body}
+              showsVerticalScrollIndicator={false}
+            >
+              {/* Exact 4-Card Icon Toggle Row: Music, SFX, Voice, Haptics/Patterns */}
+              <View style={styles.iconRow}>
+                {renderTileCard('🎵', 'Piano Music', musicEnabled, onToggleMusic)}
+                {renderTileCard('🔊', 'Fox SFX', soundEnabled, onToggleSound)}
+                {renderTileCard('🗣️', 'Voice Praise', voiceEnabled, onToggleVoice)}
+                {onToggleHaptics
+                  ? renderTileCard('📳', 'Haptics', hapticsEnabled, onToggleHaptics)
+                  : renderTileCard('🧩', 'Patterns', colorBlindMode, onToggleColorBlind)}
+              </View>
 
-              <Pressable
-                style={({ pressed }) => [
-                  styles.outlinePillBtn,
-                  { borderColor: theme.border, backgroundColor: theme.bg },
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => {
-                  onClose();
-                  onOpenHowToPlay();
-                }}
-              >
-                <Text style={[styles.outlinePillText, { color: theme.ink }]}>
-                  How to Play
-                </Text>
-              </Pressable>
+              {isHomeSettings ? (
+                <>
+                  {/* Grouped Clean Action Card matching reference screenshot! */}
+                  <View
+                    style={[
+                      styles.groupedCard,
+                      { backgroundColor: theme.surface, borderColor: theme.border },
+                    ]}
+                  >
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.groupedRow,
+                        pressed && styles.pressed,
+                      ]}
+                      onPress={() => {
+                        setSavedNotice(true);
+                        setTimeout(() => setSavedNotice(false), 2000);
+                      }}
+                    >
+                      <Text style={styles.groupedIcon}>💾</Text>
+                      <Text style={[styles.groupedLabel, { color: theme.ink }]}>
+                        {savedNotice
+                          ? 'Progress Saved Automatically ✓'
+                          : 'Save your progress'}
+                      </Text>
+                      <View style={[styles.chevCircle, { backgroundColor: theme.inkMuted }]}>
+                        <Text style={styles.chevText}>›</Text>
+                      </View>
+                    </Pressable>
 
-              {onRestart && (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.primaryOrangePill,
-                    { backgroundColor: theme.foxOrange },
-                    pressed && styles.pressed,
-                  ]}
-                  onPress={() => {
-                    onClose();
-                    onRestart();
-                  }}
-                >
-                  <Text style={styles.primaryOrangeText}>Restart</Text>
-                </Pressable>
+                    <View style={[styles.hairline, { backgroundColor: theme.border }]} />
+
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.groupedRow,
+                        pressed && styles.pressed,
+                      ]}
+                      onPress={handleShareApp}
+                    >
+                      <Text style={styles.groupedIcon}>📤</Text>
+                      <Text style={[styles.groupedLabel, { color: theme.ink }]}>
+                        Share with Friends
+                      </Text>
+                      <View style={[styles.chevCircle, { backgroundColor: theme.inkMuted }]}>
+                        <Text style={styles.chevText}>›</Text>
+                      </View>
+                    </Pressable>
+                  </View>
+
+                  {/* Twin Large Warm-Brown Outlined Pill Buttons (exact reference style!) */}
+                  <View style={styles.actionsStack}>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.outlinePillBtn,
+                        { borderColor: '#C2742E', backgroundColor: theme.surface },
+                        pressed && styles.pressed,
+                      ]}
+                      onPress={() => {
+                        onClose();
+                        onOpenThemes();
+                      }}
+                    >
+                      <Text style={[styles.outlinePillText, { color: '#C2742E' }]}>
+                        Themes & Fox Skins
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.outlinePillBtn,
+                        { borderColor: '#C2742E', backgroundColor: theme.surface },
+                        pressed && styles.pressed,
+                      ]}
+                      onPress={() => {
+                        onClose();
+                        onOpenHowToPlay();
+                      }}
+                    >
+                      <Text style={[styles.outlinePillText, { color: '#C2742E' }]}>
+                        How to Play
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  {/* Clean Legal Links & Version Footer (matching reference!) */}
+                  <View style={styles.legalFooter}>
+                    <Pressable onPress={() => setLegalDoc('licenses')}>
+                      <Text style={[styles.legalLink, { color: theme.inkSoft }]}>
+                        Open Source Licenses
+                      </Text>
+                    </Pressable>
+                    <View style={styles.legalLinkRow}>
+                      <Pressable onPress={() => setLegalDoc('terms')}>
+                        <Text style={[styles.legalLink, { color: theme.inkSoft }]}>
+                          Terms of Service
+                        </Text>
+                      </Pressable>
+                      <Pressable onPress={() => setLegalDoc('privacy')}>
+                        <Text style={[styles.legalLink, { color: theme.inkSoft }]}>
+                          Privacy Policy
+                        </Text>
+                      </Pressable>
+                    </View>
+                    <Text style={[styles.versionText, { color: theme.inkMuted }]}>
+                      Version 1.0.0
+                    </Text>
+                  </View>
+                </>
+              ) : (
+                <>
+                  {/* In-Game Gameplay Settings */}
+                  <View style={styles.rowsStack}>
+                    {renderRowSwitch(
+                      'Pattern Mode',
+                      'Distinct shapes (● ▲ ■ ★) on every color',
+                      colorBlindMode,
+                      onToggleColorBlind
+                    )}
+                    {renderRowSwitch(
+                      'Row & Column Focus',
+                      'Subtle glow along tapped row & col (no auto-X)',
+                      crosshairHighlight,
+                      onToggleCrosshair
+                    )}
+                    {renderRowSwitch(
+                      'Auto-X Assist',
+                      'Optional: auto-cross around placed foxes',
+                      autoX,
+                      onToggleAutoX
+                    )}
+                    {onToggleInputMode &&
+                      inputMode !== undefined &&
+                      renderRowSwitch(
+                        '1-Tap Fox Mode',
+                        inputMode === 'fox'
+                          ? 'Single tap places Fox'
+                          : 'Classic: Tap X, Double-tap Fox',
+                        inputMode === 'fox',
+                        onToggleInputMode
+                      )}
+                  </View>
+
+                  <View style={styles.actionsStack}>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.outlinePillBtn,
+                        { borderColor: '#C2742E', backgroundColor: theme.surface },
+                        pressed && styles.pressed,
+                      ]}
+                      onPress={() => {
+                        onClose();
+                        onOpenThemes();
+                      }}
+                    >
+                      <Text style={[styles.outlinePillText, { color: '#C2742E' }]}>
+                        🎨 Themes & Fox Skins
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.outlinePillBtn,
+                        { borderColor: theme.border, backgroundColor: theme.bg },
+                        pressed && styles.pressed,
+                      ]}
+                      onPress={() => {
+                        onClose();
+                        onOpenHowToPlay();
+                      }}
+                    >
+                      <Text style={[styles.outlinePillText, { color: theme.ink }]}>
+                        How to Play
+                      </Text>
+                    </Pressable>
+
+                    {onRestart && (
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.primaryOrangePill,
+                          { backgroundColor: theme.foxOrange },
+                          pressed && styles.pressed,
+                        ]}
+                        onPress={() => {
+                          onClose();
+                          onRestart();
+                        }}
+                      >
+                        <Text style={styles.primaryOrangeText}>Restart</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                </>
               )}
-            </View>
-          </ScrollView>
+            </ScrollView>
+          )}
         </Pressable>
       </Pressable>
     </Modal>
@@ -318,6 +524,43 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
   },
+  groupedCard: {
+    borderRadius: 18,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+  },
+  groupedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 10,
+  },
+  groupedIcon: {
+    fontSize: 18,
+  },
+  groupedLabel: {
+    flex: 1,
+    fontSize: 14.5,
+    fontWeight: '800',
+  },
+  chevCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chevText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '900',
+    lineHeight: 18,
+  },
+  hairline: {
+    height: 1,
+    marginHorizontal: 14,
+  },
   rowsStack: {
     gap: 9,
   },
@@ -345,7 +588,7 @@ const styles = StyleSheet.create({
   },
   actionsStack: {
     gap: 10,
-    marginTop: 4,
+    marginTop: 2,
   },
   outlinePillBtn: {
     borderRadius: 999,
@@ -354,8 +597,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   outlinePillText: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 17,
+    fontWeight: '900',
   },
   primaryOrangePill: {
     borderRadius: 999,
@@ -371,6 +614,31 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 18,
     fontWeight: '900',
+  },
+  legalFooter: {
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  legalLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 20,
+  },
+  legalLink: {
+    fontSize: 13,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+  },
+  legalBodyText: {
+    fontSize: 13.5,
+    lineHeight: 21,
+    fontWeight: '600',
+  },
+  versionText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginTop: 4,
   },
   pressed: {
     opacity: 0.85,

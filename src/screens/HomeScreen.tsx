@@ -29,6 +29,7 @@ type HomeScreenProps = {
   onToggleSound: () => void;
   onToggleVoice: () => void;
   onToggleMusic: () => void;
+  onToggleHaptics: () => void;
   onToggleAutoX: () => void;
   onToggleCrosshair: () => void;
   onToggleColorBlind: () => void;
@@ -73,6 +74,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onToggleSound,
   onToggleVoice,
   onToggleMusic,
+  onToggleHaptics,
   onToggleAutoX,
   onToggleCrosshair,
   onToggleColorBlind,
@@ -458,12 +460,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         soundEnabled={progress.settings.soundEnabled}
         voiceEnabled={progress.settings.voiceEnabled}
         musicEnabled={progress.settings.musicEnabled}
+        hapticsEnabled={progress.settings.hapticsEnabled}
         autoX={progress.settings.autoX}
         crosshairHighlight={progress.settings.crosshairHighlight}
         colorBlindMode={progress.settings.colorBlindMode}
         onToggleSound={onToggleSound}
         onToggleVoice={onToggleVoice}
         onToggleMusic={onToggleMusic}
+        onToggleHaptics={onToggleHaptics}
         onToggleAutoX={onToggleAutoX}
         onToggleCrosshair={onToggleCrosshair}
         onToggleColorBlind={onToggleColorBlind}
